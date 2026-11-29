@@ -1,5 +1,5 @@
-import type { Dish } from '@/types/DishesDtos'
-import type { Product } from '@/types/ProductsDtos'
+import type { Dish } from '@/types/catalogs/DishesDtos'
+import type { Product } from '@/types/catalogs/ProductsDtos'
 
 /** Un elemento del combo: puede ser un platillo o un producto de venta (isSupply = false). */
 export interface ComboItem {

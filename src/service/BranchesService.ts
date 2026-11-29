@@ -1,5 +1,5 @@
 import { api } from "@/lib/api-client"
-import type { CreateBranch, Branch, Branches, UpdateBranch } from "@/types/BranchesDtos"
+import type { CreateBranch, Branch, Branches, UpdateBranch } from "@/types/catalogs/BranchesDtos"
 
 export async function getBranches(
     page = 1,
@@ -15,6 +15,7 @@ export async function getBranches(
             orderBy,
         }
     })
+    console.debug('Respuesta cruda de GET /branches:', response.data)
     return response.data
 }
 

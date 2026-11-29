@@ -95,7 +95,7 @@ onUnmounted(() => {
         </div>
         <div class="flex">
           <div class="flex flex-col items-center gap-4 p-8 bg-neutral-50 border border-neutral-200 rounded-2xl">
-            <h1 class="text-4xl font-bold">Bienvenido {{ auth.user?.firstName }} {{ auth.user?.lastName }}</h1>
+            <h1 class="text-4xl font-bold">Bienvenido {{ auth.user?.firstName }} {{ auth.user?.fatherLastName }}</h1>
             <h2 class="text-xl font-semibold">Navegue en la barra lateral para acceder a las opciones de Mandy's POS</h2>
           </div>
         </div>
@@ -103,6 +103,5 @@ onUnmounted(() => {
     </div>
   </div>
 </template>
-
 
 

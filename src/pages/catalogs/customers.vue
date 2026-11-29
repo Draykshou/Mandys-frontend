@@ -13,7 +13,7 @@ import { useToast } from '@/composables/useToast'
 import { useExportCatalog } from '@/composables/useExportCatalog'
 
 import type { CatalogColumn, CatalogRow } from '@/types/CatalogColumns/catalog'
-import type { Customer, Customers} from '@/types/CustomersDtos'
+import type { Customer, Customers} from '@/types/catalogs/CustomersDtos'
 
 import { deleteCustomer, getCustomers } from '@/service/CustomersService'
 

@@ -8,6 +8,11 @@ export const api = axios.create({
 
 type RetryableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
+function isPublicBranchesRequest(config: InternalAxiosRequestConfig): boolean {
+  const url = config.url?.split("?")[0].replace(/\/+$/, "");
+  return config.method?.toLowerCase() === "get" && url === "/branches";
+}
+
 // Single shared refresh so concurrent 401s only hit POST /refresh once.
 let refreshPromise: Promise<void> | null = null;
 let onSessionExpired: (() => void) | null = null;
@@ -41,6 +46,10 @@ api.interceptors.response.use(
     const status = error.response?.status;
 
     if (!original || !error.response) {
+      return Promise.reject(error);
+    }
+
+    if (isPublicBranchesRequest(original)) {
       return Promise.reject(error);
     }
 

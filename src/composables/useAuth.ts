@@ -6,12 +6,25 @@ export interface LoginCredentials {
   password: string;
 }
 
+export interface UpdateProfilePayload {
+  firstName: string;
+  fatherLastName: string;
+  motherLastName: string | null;
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface AuthUser {
-  id: string;
+  id: number;
   email: string;
   firstName: string;
-  lastName: string;
-  branchId: number;
+  fatherLastName: string;
+  motherLastName: string | null;
+  branchId: number | null;
+  points: number;
   role: "Administrador" | "Gerente de Operaciones" | "Encargado de Almacen Central" | "Encargado de Almacen" | "Cajero" | "Jefe Cocina" | "Gerente Sucursal" | "Cliente";
 }
 
@@ -86,6 +99,19 @@ export default function useAuth() {
     }
   };
 
+  const updateProfile = async (payload: UpdateProfilePayload) => {
+    const response = await api.put<AuthUser>("/users/me", payload);
+    authState.value = {
+      user: response.data,
+      status: "authenticated",
+    };
+    return response.data;
+  };
+
+  const changePassword = async (payload: ChangePasswordPayload) => {
+    await api.put("/users/me/password", payload);
+  };
+
   const clearSession = () => { authState.value = { user: null, status: "unauthenticated" }; };
 
   return {
@@ -93,6 +119,8 @@ export default function useAuth() {
     state: readonly(authState),
     login,
     logout,
+    updateProfile,
+    changePassword,
     clearSession,
   };
 }

@@ -1,4 +1,4 @@
-import type { Product } from '@/types/ProductsDtos'
+import type { Product } from '@/types/catalogs/ProductsDtos'
 
 export interface Storage {
   id: number
@@ -64,4 +64,3 @@ export interface StoragesHistory {
   totalPages: number
   items: StorageHistory[]
 }
-

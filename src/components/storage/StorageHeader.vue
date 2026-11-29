@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Plus, Clock, Warehouse } from 'lucide-vue-next'
-import type { Branch } from '@/types/BranchesDtos'
+import type { Branch } from '@/types/catalogs/BranchesDtos'
 
 const props = withDefaults(
   defineProps<{

@@ -1,33 +1,73 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ChefHat, Search, ShoppingBag, Utensils, Plus, Minus, LogIn, LogOut } from 'lucide-vue-next'
+import { isAxiosError } from 'axios'
+import { ChefHat, Search, ShoppingBag, ShoppingCart, Utensils, Plus, Minus, LogIn, LogOut, X, Trash2, UserRound, History, Settings } from 'lucide-vue-next'
+import { animate } from 'animejs'
 import useAuth from '@/composables/useAuth'
+import useActiveBranch from '@/composables/useActiveBranch'
+import useCart, { type CartItem } from '@/composables/useCart'
+import { useToast } from '@/composables/useToast'
+import AppToast from '@/components/AppToast.vue'
 import { getMenuCombos, getMenuDishes, getMenuProducts, type MenuProduct } from '@/service/MenuService'
-import type { Combo } from '@/types/CombosDtos'
-import type { Dish } from '@/types/DishesDtos'
+import type { Combo } from '@/types/catalogs/CombosDtos'
+import type { Dish } from '@/types/catalogs/DishesDtos'
 
 definePage({
   meta: { public: true },
 })
 
-interface MenuItem {
-  id: string
-  name: string
-  description: string
-  price: number
-  tag: string
-  color: string
-}
-
-const combos = ref<MenuItem[]>([])
-const dishes = ref<MenuItem[]>([])
-const products = ref<MenuItem[]>([])
+const combos = ref<CartItem[]>([])
+const dishes = ref<CartItem[]>([])
+const products = ref<CartItem[]>([])
 const loading = ref(true)
 const loadError = ref('')
+const hasActiveBranch = computed(
+  () => Number.isInteger(selectedBranchId.value) && (selectedBranchId.value ?? 0) > 0,
+)
 const colors = ['bg-primary-50', 'bg-tertiary-50', 'bg-secondary-50']
+const { state: authState, logout } = useAuth()
+const {
+  branches,
+  selectedBranchId,
+  loadingBranches,
+  branchLoadError,
+  loadBranches,
+  selectBranch,
+} = useActiveBranch()
+const {
+  items: cartItems,
+  quantities: cart,
+  totalItems,
+  totalPrice,
+  addItem,
+  removeItem,
+  clearCart,
+} = useCart()
+const cartOpen = ref(false)
+const cartClosing = ref(false)
+const cartOverlay = ref<HTMLDivElement | null>(null)
+const cartDrawer = ref<HTMLElement | null>(null)
+const { state: toast, mostrar: mostrarToast, cerrar: cerrarToast } = useToast()
+const accountMenuOpen = ref(false)
 
-const toComboItem = (combo: Combo, index: number): MenuItem => ({
+const logRequestError = (message: string, error: unknown) => {
+  if (isAxiosError(error)) {
+    const baseURL = error.config?.baseURL ?? ''
+    const requestPath = error.config?.url ?? ''
+    const url = `${baseURL.replace(/\/+$/, '')}/${requestPath.replace(/^\/+/, '')}`
+    console.error(message, {
+      status: error.response?.status ?? null,
+      url,
+      error,
+    })
+    return
+  }
+
+  console.error(message, error)
+}
+
+const toComboItem = (combo: Combo, index: number): CartItem => ({
   id: `combo-${combo.id}`,
   name: combo.name,
   description: 'Una combinación preparada para disfrutar más por menos.',
@@ -36,7 +76,7 @@ const toComboItem = (combo: Combo, index: number): MenuItem => ({
   color: colors[index % colors.length],
 })
 
-const toDishItem = (dish: Dish, index: number): MenuItem => ({
+const toDishItem = (dish: Dish, index: number): CartItem => ({
   id: `dish-${dish.id}`,
   name: dish.name,
   description: 'Platillo preparado al momento con ingredientes frescos.',
@@ -45,7 +85,7 @@ const toDishItem = (dish: Dish, index: number): MenuItem => ({
   color: colors[index % colors.length],
 })
 
-const toProductItem = (product: MenuProduct, index: number): MenuItem => ({
+const toProductItem = (product: MenuProduct, index: number): CartItem => ({
   id: `product-${product.id}`,
   name: product.name || product.description,
   description: product.description,
@@ -55,59 +95,87 @@ const toProductItem = (product: MenuProduct, index: number): MenuItem => ({
 })
 
 const loadMenu = async () => {
-  loading.value = true
   loadError.value = ''
+  const branchId = selectedBranchId.value
+  if (typeof branchId !== 'number' || !Number.isInteger(branchId) || branchId <= 0) {
+    combos.value = []
+    dishes.value = []
+    products.value = []
+    loading.value = false
+    return
+  }
+  loading.value = true
   try {
     const [comboItems, dishItems, productItems] = await Promise.all([
-      getMenuCombos(),
-      getMenuDishes(),
-      getMenuProducts(),
+      getMenuCombos(branchId),
+      getMenuDishes(branchId),
+      getMenuProducts(branchId),
     ])
     combos.value = comboItems.map(toComboItem)
     dishes.value = dishItems.map(toDishItem)
     products.value = productItems.map(toProductItem)
   } catch (error) {
-    console.error('No se pudo cargar el menú:', error)
+    logRequestError('No se pudo cargar el menú:', error)
+    combos.value = []
+    dishes.value = []
+    products.value = []
     loadError.value = 'No fue posible cargar el menú. Intenta nuevamente.'
   } finally {
     loading.value = false
   }
 }
 
-onMounted(loadMenu)
+const initializeMenu = async () => {
+  try {
+    const preferredBranchId =
+      authState.value.status === 'authenticated'
+        ? authState.value.user.branchId ?? undefined
+        : undefined
+    await loadBranches(preferredBranchId)
+  } catch (error) {
+    logRequestError('No se pudieron cargar las sucursales:', error)
+  }
+
+  if (!branchLoadError.value && hasActiveBranch.value) {
+    await loadMenu()
+  } else {
+    loading.value = false
+  }
+}
+
+const handleBranchChange = async (event: Event) => {
+  const value = (event.target as HTMLSelectElement).value
+  const branchId = value ? Number(value) : null
+  selectBranch(branchId)
+  await loadMenu()
+}
+
+onMounted(initializeMenu)
 
 const search = ref('')
-const selectedCategory = ref('Todos')
-const cart = ref<Record<string, number>>({})
 const router = useRouter()
-const { state: authState, logout } = useAuth()
 
 const filteredDishes = computed(() => {
   const term = search.value.toLowerCase().trim()
   return dishes.value.filter((dish) => {
-    const matchesSearch = !term || `${dish.name} ${dish.description}`.toLowerCase().includes(term)
-    const matchesCategory = selectedCategory.value === 'Todos' || dish.tag === selectedCategory.value
-    return matchesSearch && matchesCategory
+    return !term || `${dish.name} ${dish.description}`.toLowerCase().includes(term)
   })
 })
 
-const totalItems = computed(() => Object.values(cart.value).reduce((total, quantity) => total + quantity, 0))
-const totalPrice = computed(() => [...combos.value, ...dishes.value, ...products.value].reduce((total, item) => total + item.price * (cart.value[item.id] ?? 0), 0))
-
 const addToCart = (id: string) => {
-  cart.value[id] = (cart.value[id] ?? 0) + 1
+  const item = [...combos.value, ...dishes.value, ...products.value].find((candidate) => candidate.id === id)
+  if (!item) return
+
+  addItem(item)
+  mostrarToast(`${item.name} agregado con éxito`)
 }
 
 const removeFromCart = (id: string) => {
-  if (!cart.value[id]) return
-  if (cart.value[id] === 1) {
-    delete cart.value[id]
-  } else {
-    cart.value[id]--
-  }
+  removeItem(id)
 }
 
 const signOut = async () => {
+  accountMenuOpen.value = false
   await logout()
 }
 
@@ -115,13 +183,61 @@ const goToLogin = () => {
   router.push('/login')
 }
 
-const placeOrder = () => {
-  if (authState.value.status !== 'authenticated') {
-    goToLogin()
+const goToAccountPage = (path: '/account' | '/orders/history') => {
+  accountMenuOpen.value = false
+  router.push(path)
+}
+
+const openCart = async () => {
+  if (cartOpen.value) return
+  cartClosing.value = false
+  cartOpen.value = true
+  await nextTick()
+
+  if (cartOverlay.value && cartDrawer.value) {
+    animate(cartOverlay.value, {
+      opacity: [0, 1],
+      duration: 220,
+      ease: 'outQuad',
+    })
+    animate(cartDrawer.value, {
+      translateX: ['100%', '0%'],
+      duration: 360,
+      ease: 'outCubic',
+    })
+  }
+}
+
+const closeCart = () => {
+  if (!cartOpen.value || cartClosing.value) return
+  cartClosing.value = true
+
+  if (!cartOverlay.value || !cartDrawer.value) {
+    cartOpen.value = false
+    cartClosing.value = false
     return
   }
 
-  // El flujo de checkout se agregará aquí cuando esté disponible.
+  animate(cartDrawer.value, {
+    translateX: ['0%', '100%'],
+    duration: 280,
+    ease: 'inCubic',
+    onComplete: () => {
+      cartOpen.value = false
+      cartClosing.value = false
+    },
+  })
+  animate(cartOverlay.value, {
+    opacity: [1, 0],
+    duration: 220,
+    ease: 'inQuad',
+  })
+}
+
+const placeOrder = () => {
+  if (!totalItems.value) return
+  cartOpen.value = false
+  router.push('/checkout')
 }
 </script>
 
@@ -141,30 +257,115 @@ const placeOrder = () => {
             <LogIn :size="15" /> <span class="hidden sm:inline">Iniciar sesión</span><span class="sm:hidden">Acceder</span>
           </button>
           <template v-else>
-            <span class="border border-neutral-200 rounded-4xl p-3 hidden text-xs font-bold text-secondary-900 sm:inline">Bienvenido, {{ authState.user?.firstName }}</span>
-            <button type="button" class="flex items-center gap-2 rounded-xl border border-neutral-200 px-3 py-2 text-xs font-semibold text-secondary-700 hover:border-primary-300" @click="signOut">
-              <LogOut :size="15" /> <span class="hidden sm:inline">Salir</span>
-            </button>
+            <div class="relative">
+              <button
+                type="button"
+                class="flex min-w-14 flex-col items-center gap-1 rounded-xl px-2 py-1 text-secondary-700 transition-colors hover:bg-neutral-100"
+                aria-label="Abrir menú de cuenta"
+                :aria-expanded="accountMenuOpen"
+                @click="accountMenuOpen = !accountMenuOpen"
+              >
+                <span class="flex h-9 w-9 items-center justify-center rounded-full border border-primary-200 bg-primary-50 text-primary-700">
+                  <UserRound :size="20" />
+                </span>
+                <span class="max-w-24 truncate text-[11px] font-semibold">{{ authState.user?.firstName }}</span>
+              </button>
+              <div
+                v-if="accountMenuOpen"
+                class="absolute right-0 top-full z-30 mt-2 w-56 overflow-hidden rounded-2xl border border-neutral-200 bg-white py-2 shadow-xl"
+              >
+                <div class="border-b border-neutral-100 px-4 pb-3 pt-2">
+                  <p class="truncate text-sm font-bold text-secondary-900">
+                    {{ authState.user?.firstName }} {{ authState.user?.fatherLastName }}
+                  </p>
+                  <p class="truncate text-xs text-secondary-500">{{ authState.user?.email }}</p>
+                </div>
+                <button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-secondary-700 hover:bg-neutral-100" @click="goToAccountPage('/orders/history')">
+                  <History :size="17" /> Historial de pedidos
+                </button>
+                <button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-secondary-700 hover:bg-neutral-100" @click="goToAccountPage('/account')">
+                  <Settings :size="17" /> Mi cuenta
+                </button>
+                <div class="my-1 border-t border-neutral-100"></div>
+                <button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-700 hover:bg-red-50" @click="signOut">
+                  <LogOut :size="17" /> Cerrar sesión
+                </button>
+              </div>
+            </div>
           </template>
+          <button
+            type="button"
+            class="relative flex h-9 w-9 items-center justify-center rounded-full bg-primary-600 text-white transition-colors hover:bg-primary-700"
+            aria-label="Abrir carrito"
+            :aria-expanded="cartOpen"
+            @click="openCart"
+          >
+            <ShoppingCart :size="16" />
+            <span
+              v-if="totalItems"
+              class="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-secondary-900 px-1 text-[9px] font-bold text-white"
+            >
+              {{ totalItems }}
+            </span>
+          </button>
         </div>
       </div>
-      <nav class="menu-categories mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 pb-3 sm:px-8">
-        <button v-for="category in ['Todos', 'Más pedido', 'Especialidad', 'Para compartir']" :key="category" type="button" class="shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-xs font-semibold transition-colors" :class="selectedCategory === category ? 'bg-primary-600 text-white' : 'bg-neutral-100 text-secondary-600 hover:bg-primary-50 hover:text-primary-700'" @click="selectedCategory = category">
-          {{ category }}
-        </button>
-      </nav>
     </header>
 
+    <AppToast
+      :visible="toast.visible"
+      :mensaje="toast.mensaje"
+      :tipo="toast.tipo"
+      :duracion="toast.duracion"
+      @cerrar="cerrarToast"
+    />
+
     <div class="mx-auto max-w-7xl px-4 py-8 sm:px-8">
+      <div class="mb-6 flex flex-wrap items-center gap-3">
+        <label for="active-branch" class="text-sm font-semibold text-secondary-700">Sucursal</label>
+        <select
+          id="active-branch"
+          :value="selectedBranchId ?? ''"
+          :disabled="loadingBranches || loading || branches.length === 0"
+          class="field-control field-control-ok h-10 w-full max-w-xs px-3 text-sm"
+          @change="handleBranchChange"
+        >
+          <option value="">{{ loadingBranches ? 'Cargando sucursales...' : 'Selecciona una sucursal' }}</option>
+          <option v-for="branch in branches" :key="branch.id" :value="branch.id">
+            {{ branch.name }}
+          </option>
+        </select>
+        <span v-if="loadingBranches" class="text-sm text-secondary-500">Cargando sucursales...</span>
+      </div>
+      <div
+        v-if="branchLoadError"
+        class="mb-6 flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        role="alert"
+      >
+        <span>{{ branchLoadError }}</span>
+        <button type="button" class="font-bold underline" @click="initializeMenu">Reintentar</button>
+      </div>
       <div v-if="loadError" class="mb-8 flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
         <span>{{ loadError }}</span>
         <button type="button" class="font-bold underline" @click="loadMenu">Reintentar</button>
+      </div>
+      <div
+        v-if="!loadingBranches && !branchLoadError && branches.length === 0"
+        class="rounded-2xl border border-neutral-200 bg-neutral-50 p-10 text-center text-sm text-secondary-500"
+      >
+        No hay sucursales disponibles para mostrar el menú.
+      </div>
+      <div
+        v-else-if="!loading && !branchLoadError && branches.length > 0 && !hasActiveBranch"
+        class="rounded-2xl border border-neutral-200 bg-neutral-50 p-10 text-center text-sm text-secondary-500"
+      >
+        Selecciona una sucursal para consultar su menú.
       </div>
       <div v-if="loading" class="rounded-2xl border border-neutral-200 bg-neutral-50 p-10 text-center text-sm text-secondary-500">
         Cargando menú...
       </div>
 
-      <template v-else>
+      <template v-if="!loading && hasActiveBranch">
       <section class="mb-10">
         <div class="mb-5 flex items-end justify-between gap-4">
           <div>
@@ -257,26 +458,65 @@ const placeOrder = () => {
       </template>
     </div>
 
-    <aside v-if="totalItems" class="fixed bottom-5 left-1/2 z-30 flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 items-center justify-between gap-4 rounded-2xl bg-secondary-900 px-4 py-3 text-white shadow-2xl sm:px-6">
-      <div class="flex items-center gap-3">
-        <span class="rounded-xl bg-primary-600 p-2"><ShoppingBag :size="18" /></span>
-        <div><p class="text-xs font-semibold">{{ totalItems }} {{ totalItems === 1 ? 'producto' : 'productos' }}</p><p class="text-[10px] text-neutral-300">Tu pedido Mandy's</p></div>
-      </div>
-      <strong class="text-sm">${{ totalPrice.toFixed(2) }} MXN</strong>
-      <button type="button" class="rounded-xl bg-primary-600 px-4 py-2 text-xs font-bold hover:bg-primary-700" @click="placeOrder">
-        {{ authState.status === 'authenticated' ? 'Ver pedido' : 'Iniciar sesión' }}
-      </button>
-    </aside>
+    <div v-if="cartOpen" ref="cartOverlay" class="fixed inset-0 z-40 bg-secondary-900/40">
+      <button
+        type="button"
+        class="absolute inset-0"
+        aria-label="Cerrar carrito"
+        :disabled="cartClosing"
+        @click="closeCart"
+      ></button>
+      <aside ref="cartDrawer" class="absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-neutral-50 shadow-2xl">
+        <div class="flex items-center justify-between border-b border-neutral-200 px-5 py-4">
+          <div>
+            <h2 class="text-lg font-bold text-secondary-900">Tu carrito</h2>
+            <p class="text-xs text-secondary-500">{{ totalItems }} {{ totalItems === 1 ? 'producto' : 'productos' }}</p>
+          </div>
+          <button type="button" class="rounded-full p-2 text-secondary-600 hover:bg-neutral-100" aria-label="Cerrar carrito" :disabled="cartClosing" @click="closeCart">
+            <X :size="20" />
+          </button>
+        </div>
+        <div v-if="cartItems.length" class="flex-1 space-y-3 overflow-y-auto p-5">
+          <div v-for="{ item, quantity } in cartItems" :key="item.id" class="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3">
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-sm font-semibold text-secondary-900">{{ item.name }}</p>
+              <p class="text-xs text-secondary-500">${{ item.price.toFixed(2) }} MXN · {{ quantity }} en el carrito</p>
+            </div>
+            <button type="button" class="rounded-lg p-2 text-primary-700 hover:bg-primary-50" :aria-label="`Quitar ${item.name}`" @click="removeFromCart(item.id)">
+              <Trash2 :size="17" />
+            </button>
+          </div>
+        </div>
+        <div v-else class="flex flex-1 items-center justify-center p-8 text-center text-sm text-secondary-500">
+          Tu carrito está vacío.
+        </div>
+        <div class="space-y-3 border-t border-neutral-200 p-5">
+          <div class="flex justify-between text-sm font-bold text-secondary-900">
+            <span>Total</span>
+            <span>${{ totalPrice.toFixed(2) }} MXN</span>
+          </div>
+          <button v-if="cartItems.length" type="button" class="w-full rounded-xl border border-neutral-200 px-4 py-2.5 text-sm font-semibold text-secondary-700 hover:bg-neutral-100" @click="clearCart">
+            Vaciar carrito
+          </button>
+          <button
+            type="button"
+            :disabled="!totalItems"
+            class="w-full rounded-xl bg-primary-600 px-4 py-3 text-sm font-bold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+            @click="placeOrder"
+          >
+            Continuar
+          </button>
+        </div>
+      </aside>
+    </div>
   </main>
 </template>
 
 <style scoped>
-.menu-categories,
 .menu-carousel {
   scrollbar-width: none;
 }
 
-.menu-categories::-webkit-scrollbar,
 .menu-carousel::-webkit-scrollbar {
   display: none;
 }

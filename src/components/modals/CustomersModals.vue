@@ -3,7 +3,7 @@ import { ref } from 'vue'
 
 import DeleteModal from '@/components/modals/DeleteModal.vue'
 
-import type { Customer } from '@/types/CustomersDtos'
+import type { Customer } from '@/types/catalogs/CustomersDtos'
 
 const props = defineProps<{
   customer?: Customer

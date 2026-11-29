@@ -100,7 +100,7 @@ const visibleMenuItems = computed(() => {
 const nombreUsuario = computed(() => {
   const user = auth.value.user
   if (!user) return ''
-  return `${user.firstName} ${user.lastName}`.trim()
+  return `${user.firstName} ${user.fatherLastName}`.trim()
 })
 
 const rolUsuario = computed(() => auth.value.user?.role ?? '')
