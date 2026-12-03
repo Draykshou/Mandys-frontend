@@ -5,11 +5,15 @@ import { onMounted, ref } from 'vue'
 import AppHeader from '@/components/AppHeader.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import Button from '@/components/ui/Button.vue';
-import { ShoppingBag, Search } from 'lucide-vue-next'
+import { ShoppingBag, Search, CircleX, CircleCheck, ChevronRight, ChevronLeft, Trash, CircleArrowRight, CircleArrowLeft } from 'lucide-vue-next'
 
 import type { MenuItem } from '@/types/Menu';
+import type { OrderRequest } from '@/types/Orders';
 // Servicios y tipos
 import { getMenuProducts, getMenuDishes, getMenuCombos } from '@/service/MenuService';
+
+const titulo = ref('Menu')
+const subtitulo = ref('Consulta el menu del restaurante')
 
 // ------------------------------ Tabla Menu -------------------------------------------
 
@@ -87,14 +91,53 @@ const onScroll = (e: Event) => {
 }
 
 // ------------------------------ Tabla Orden -------------------------------------------
-const ordenEnCurso = ref(false)
-const ordenItems = ref<MenuItem[]>([])
+
+const ordenItems = ref<OrderMenuItem[]>([])
+
+
+
+export type OrderMenuItem = MenuItem & {
+  quantity: number;
+};
 
 const AgregarProductoAOrden = (producto: MenuItem) => {
-  if(ordenEnCurso.value && !ordenItems.value.some(item => item.id === producto.id && item.type === producto.type)) {
+  if (ordenEnCurso.value && !ordenItems.value.some(item => item.id === producto.id && item.type === producto.type)) {
 
-    ordenItems.value.push(producto)
+    ordenItems.value.push({
+      ...producto,
+      quantity: 1
+    });
   }
+}
+
+const EliminarProductoDeOrden = (producto: OrderMenuItem) => {
+  ordenItems.value = ordenItems.value.filter(item => !(item.id === producto.id && item.type === producto.type));
+}
+
+// ------------------------------ Apartado Venta -------------------------------------------
+const ordenEnCurso = ref(false)
+const ventaEnCurso = ref(false)
+
+const estadoMenu = () => {
+  ordenEnCurso.value = false
+  ventaEnCurso.value = false
+  ordenItems.value = []
+  titulo.value = 'Menu'
+  subtitulo.value = 'Consulta el menu del restaurante'
+}
+
+const estadoOrden = () => {
+  ordenEnCurso.value = true
+  ventaEnCurso.value = false
+  titulo.value = 'Tomar orden'
+  subtitulo.value = 'Selecciona los productos del menu y agregalos a la orden'
+}
+
+const estadoVenta = () => {
+  ventaEnCurso.value = true
+  ordenEnCurso.value = false
+  titulo.value = 'Realizar venta'
+  subtitulo.value = 'Confirma los datos de la orden y realiza la venta'
 }
 
 onMounted(async () => {
@@ -130,36 +173,45 @@ onMounted(async () => {
       <!--Header-->
       <div class="mb-6 flex items-start justify-between">
         <div>
-          <h2 class="text-title text-secondary-900">{{ 'Caja' }}</h2>
-          <p class="mt-1 text-body text-neutral-600">{{ 'Toma ordenes y consulta el menu y precios de los productos' }}
+          <h2 class="text-title text-secondary-900">{{ titulo }}</h2>
+          <p class="mt-1 text-body text-neutral-600">{{ subtitulo }}
           </p>
         </div>
         <div>
-          <Button label="Nueva orden" :icon="ShoppingBag" variant="primary" width="w-44" @click="ordenEnCurso = true"/>
+          <Button v-if="!ordenEnCurso && !ventaEnCurso" label="Nueva orden" :icon="ShoppingBag" variant="primary"
+            width="w-44" @click="estadoOrden" />
+          <div v-if="ordenEnCurso" class="flex flex-row gap-4">
+            <Button label="Cancelar" :icon="CircleX" variant="secondary" width="w-48" @click="estadoMenu" />
+            <Button :disabled="ordenItems.length === 0" label="Continuar" :icon="CircleArrowRight" variant="primary" width="w-48" @click="estadoVenta" />
+          </div>
+          <div v-if="ventaEnCurso" class="flex flex-row gap-4">
+            <Button label="Atras" :icon="CircleArrowLeft" variant="secondary" width="w-48" @click="estadoOrden" />
+            <Button label="Confirmar" :icon="CircleCheck" variant="primary" width="w-48" @click="" />
+          </div>
         </div>
       </div>
 
-      <!-- Menu y ordenes -->
-      <div >
-        <!-- Menu y barra de busqueda -->
-        <div class="flex flex-col gap-4">
-          <!-- Barra de busquda -->
-          <div class="relative w-72">
-            <Search :size="20" class="absolute left-3 top-1/2 -translate-y-1/2 text-secondary-500" />
-            <input v-model="busqueda" type="text" placeholder="Buscar productos..." class="w-full rounded-xl border border-neutral-300 bg-neutral-50
+      <div>
+        <div v-if="!ventaEnCurso" class="relative w-72">
+          <Search :size="20" class="absolute left-3 top-1/2 -translate-y-1/2 text-secondary-500" />
+          <input v-model="busqueda" type="text" placeholder="Buscar productos..." class="w-full rounded-xl border border-neutral-300 bg-neutral-50
               py-2 pl-10 pr-3 text-secondary-900 outline-none
               focus:border-primary-600 focus:ring-2 focus:ring-primary-100
               transition-all duration-200" />
-          </div>
+        </div>
 
+        <!-- Menu y ordenes -->
+        <div class="flex flex-row gap-6 pt-4 w-full">
           <!-- --------------Menu---------------- -->
-          <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm">
+          <section v-if="!ventaEnCurso"
+            class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm min-w-0"
+            :class="ordenEnCurso ? 'flex-1' : 'w-full'">
             <div class="flex items-center justify-center border-b border-neutral-100 px-6 py-4">
               <div class="flex items-center gap-2">
                 <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">Menu</h3>
               </div>
             </div>
-            <div class="max-h-[600px] overflow-y-auto overflow-x-auto" @scroll="onScroll">
+            <div class="max-h-150 overflow-y-auto overflow-x-auto" @scroll="onScroll">
               <table class="w-full text-left text-body">
                 <thead>
                   <tr
@@ -173,15 +225,22 @@ onMounted(async () => {
                 <tbody class="divide-y divide-neutral-200 bg-neutral-50">
 
 
-                  <tr v-for="item in menu" 
-                      :key="`${item.type}-${item.id}`"
-                      class="border-b border-neutral-50 last:border-0 hover:bg-neutral-100/60"
-                      :class="ordenEnCurso && (ordenItems.some(orden => orden.id === item.id)) ? 'bg-neutral-100' : ''"
-                      @click="AgregarProductoAOrden(item)">
+                  <tr v-for="item in menu" :key="`${item.type}-${item.id}`"
+                    class="border-b border-neutral-50 last:border-0 hover:bg-neutral-100/60"
+                    :class="ordenEnCurso && (ordenItems.some(orden => orden.id === item.id)) ? 'bg-secondary-50 border-secondary-50' : ''"
+                    @click="AgregarProductoAOrden(item)">
 
-                    <td class="px-6 py-4 text-left"><span class="text-primary-800">{{ item.name || '—' }}</span></td>
+                    <td class="px-6 py-4 text-left">
+                      <span
+                        :class="ordenEnCurso && (ordenItems.some(orden => orden.id === item.id)) ? 'text-secondary-400' : 'text-primary-800'">
+                        {{ item.name || '—' }}
+                      </span>
+                    </td>
 
-                    <td class="px-6 py-4 text-left">{{ item.price }}</td>
+                    <td class="px-6 py-4 text-left"
+                      :class="ordenEnCurso && (ordenItems.some(orden => orden.id === item.id)) ? 'text-secondary-400' : 'text-secondary-800'">
+                      {{ '$ ' + item.price.toFixed(2) }}
+                    </td>
 
                     <td class="px-6 py-4 text-left">
                       <span class="chip inline-flex w-12 items-center justify-center rounded-xl"
@@ -190,57 +249,100 @@ onMounted(async () => {
                         {{ item.isAvailable ? 'Sí' : 'No' }}
                       </span>
                     </td>
-
                   </tr>
                 </tbody>
               </table>
             </div>
           </section>
-        </div>
 
-        <!-- Orden -->
-        <div v-if="ordenEnCurso">
-          <!-- Tabla de la orden -->
-          <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm mt-6">
-            <div class="flex items-center justify-center border-b border-neutral-100 px-6 py-4">
-              <div class="flex items-center gap-2">
-                <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">Orden en curso</h3>
+          <!-- Orden -->
+          <div v-if="ordenEnCurso || ventaEnCurso" class="flex-1 min-w-0">
+            <!-- Tabla de la orden -->
+            <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm">
+              <div class="flex items-center justify-center border-b border-neutral-100 px-6 py-4">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">{{ ordenEnCurso ? 'Orden en curso' : 'Resumen de la orden' }}</h3>
+                </div>
               </div>
-            </div>
-            <div class="max-h-[600px] overflow-y-auto overflow-x-auto">
-              <table class="w-full text-left text-body">
-                <thead>
-                  <tr
-                    class="border-b border-neutral-100 bg-neutral-100/60 text-caption uppercase tracking-wide text-neutral-500">
-                    <th class="px-6 py-3 text-left">Nombre</th>
-                    <th class="px-6 py-3 text-left">Subtotal</th>
-                    <th class="px-6 py-3 text-left">Precio</th>
-                  </tr>
-                </thead>
+              <div class="max-h-150 overflow-y-auto overflow-x-auto">
+                <table class="w-full text-left text-body">
+                  <thead>
+                    <tr
+                      class="border-b border-neutral-100 bg-neutral-100/60 text-caption uppercase tracking-wide text-neutral-500">
+                      <th class="px-6 py-3 text-left">Nombre</th>
+                      <th class="px-6 py-3 text-left">Cantidad</th>
+                      <th class="px-6 py-3 text-left">Subtotal</th>
+                    </tr>
+                  </thead>
 
-                <tbody class="divide-y divide-neutral-200 bg-neutral-50">
+                  <tbody class="divide-y divide-neutral-200 bg-neutral-50">
 
-                  <tr v-for="item in ordenItems" 
-                      :key="`${item.type}-${item.id}`"
+                    <tr v-for="item in ordenItems" :key="`${item.type}-${item.id}`"
                       class="border-b border-neutral-50 last:border-0 hover:bg-neutral-100/60">
 
-                    <td class="px-6 py-4 text-left"><span class="text-primary-800">{{ item.name || '—' }}</span></td>
+                      <td class="px-6 py-4 text-left">
+                        <div class="flex items-center gap-2">
+                          <span class="text-primary-800">{{ item.name || '—' }}</span>
+                          <button v-if="!ventaEnCurso" @click="EliminarProductoDeOrden(item)">
+                            <Trash class="text-neutral-300 hover:text-red-600" />
+                          </button>
+                        </div>
+                      </td>
 
-                    <td class="px-6 py-4 text-left">{{ item.price }}</td>
+                      <td class="flex items-center px-6 py-4 text-left gap-4">
+                        <button v-if="!ventaEnCurso"
+                          class="flex items-center justify-center border border-neutral-200 rounded-full p-1 hover:bg-neutral-100 hover:border-primary-600"
+                          @click="item.quantity = Math.max(1, item.quantity - 1)">
+                          <ChevronLeft class="text-secondary-500 hover:text-primary-600" />
+                        </button>
 
-                    <td class="px-6 py-4 text-left">
-                      <span class="chip inline-flex w-12 items-center justify-center rounded-xl"
-                        :class="item.isAvailable ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'"
-                        style="padding: 0.25rem 0.625rem">
-                        {{ item.isAvailable ? 'Sí' : 'No' }}
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+                        <span class="mx-2">{{ item.quantity }}</span>
+
+                        <button v-if="!ventaEnCurso"
+                          class="flex items-center justify-center border border-neutral-200 rounded-full p-1 hover:bg-neutral-100 hover:border-primary-600"
+                          @click="item.quantity++">
+                          <ChevronRight class="text-secondary-500 hover:text-primary-600" />
+                        </button>
+                      </td>
+
+                      <td class="px-6 py-4 text-left">
+                        <span>
+                          {{ '$ ' + (item.price * item.quantity).toFixed(2) }}
+                        </span>
+                      </td>
+                    </tr>
+
+                    <tr v-if="ordenItems.length <= 0">
+                      <td colspan="3" class="px-6 py-4 text-center text-neutral-500">Agrega productos a la orden</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+            <div class="flex justify-end mt-4">
+              <label class="bg-neutral-50 text-secondary-800 rounded-xl px-4 py-2 inline-block shadow-sm">
+                Total:
+                <span class="text-primary-800">
+                  {{ '$ ' + ordenItems.reduce((total, item) => item.price * item.quantity + total, 0).toFixed(2) }}
+                </span>
+              </label>
             </div>
-          </section>
-          <label class="mt-4 block text-caption text-neutral-600">Total: $0.00</label>
+          </div>
+
+          <div v-if="ventaEnCurso" class="flex-1 min-w-0">
+            <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm">
+              <div class="flex flex-col items-center justify-center border-b border-neutral-100 px-6 py-4">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">{{ ordenEnCurso ? 'Orden en curso' : 'Resumen de la orden' }}</h3>
+                </div>
+
+                <hr class="my-2 w-full border-neutral-200" />
+
+                <p class="font-semibold">Descuentos</p>
+
+              </div>
+            </section>
+          </div>
         </div>
       </div>
     </main>
