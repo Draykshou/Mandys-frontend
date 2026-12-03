@@ -38,7 +38,7 @@ const rangoMostrado = computed(() => {
   if (props.combos.length === 0) return '0'
   const inicio = (props.pagina - 1) * props.tamanoPagina + 1
   const fin = inicio + props.combos.length - 1
-  return `${inicio}–${fin}`
+  return `${inicio}-${fin}`
 })
 
 // ---------------------------------------------------------------------------

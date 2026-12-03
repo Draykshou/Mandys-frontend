@@ -1,28 +1,54 @@
-import { api } from '@/lib/api-client'
-import type { Combo } from '@/types/CombosDtos'
-import type { Dish } from '@/types/DishesDtos'
-import type { Product } from '@/types/ProductsDtos'
+import { api } from "@/lib/api-client"
 
-type MenuResponse<T> = T[] | { items: T[] }
+import type { MenuProducts, MenuDishes, MenuCombos } from "@/types/Menu"
 
-const getItems = <T>(data: MenuResponse<T>): T[] => Array.isArray(data) ? data : data.items
 
-export interface MenuProduct extends Product {
-  name?: string
-  description: string
+// Productos
+export async function getMenuProducts(branchId: number, page = 1, pageSize = 20, search = '', orderBy = '') {
+  const response = await api.get<MenuProducts>(`/branches/${branchId}/menu/products`,
+    {
+      params: {
+        page,
+        pageSize,
+        search: search || undefined,
+        orderBy,
+      }
+    }
+  )
+
+  return response.data
 }
 
-export async function getMenuCombos(): Promise<Combo[]> {
-  const response = await api.get<MenuResponse<Combo>>('/menu/combos')
-  return getItems(response.data)
+
+// Platillos
+export async function getMenuDishes(branchId: number, page = 1, pageSize = 20, search = '', orderBy = '') {
+  const response = await api.get<MenuDishes>(`/branches/${branchId}/menu/dishes`,
+    {
+      params: {
+        page,
+        pageSize,
+        search: search || undefined,
+        orderBy,
+      }
+    }
+  )
+
+  return response.data
 }
 
-export async function getMenuDishes(): Promise<Dish[]> {
-  const response = await api.get<MenuResponse<Dish>>('/menu/dishes')
-  return getItems(response.data)
-}
 
-export async function getMenuProducts(): Promise<MenuProduct[]> {
-  const response = await api.get<MenuResponse<MenuProduct>>('/menu/products')
-  return getItems(response.data)
+// Combos
+export async function getMenuCombos(branchId: number, page = 1, pageSize = 20, search = '', orderBy = '') {
+  const response = await api.get<MenuCombos>(`/branches/${branchId}/menu/combos`,
+    {
+      params: {
+        page,
+        pageSize,
+        search: search || undefined,
+        orderBy,
+      }
+    }
+  )
+
+  return response.data
 }

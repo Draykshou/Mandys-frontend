@@ -11,6 +11,7 @@ import {
   Users,
   Warehouse,
   Salad,
+  ShoppingCart
 } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import useAuth from '@/composables/useAuth'
@@ -87,6 +88,13 @@ const menuItems = computed(() => [
     icon: Users,
     path: '/catalogs/customers',
     roles: ['Administrador', 'Gerente de Operaciones', 'Gerente Sucursal'],
+  },
+  {
+    key: 'cash',
+    label: 'Caja',
+    icon: ShoppingCart,
+    path: '/catalogs/Cash',
+    roles: ['Administrador', 'Cajero'],
   },
 ])
 

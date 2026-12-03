@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Plus, Clock, Warehouse } from 'lucide-vue-next'
-import type { Branch } from '@/types/BranchesDtos'
+import type { Branch } from '@/types/catalogs/BranchesDtos'
 
 const props = withDefaults(
   defineProps<{
@@ -71,7 +71,7 @@ const emit = defineEmits<{
         v-if="!inHistoryTable"
         type="button"
         class="group flex flex-row w-36 gap-2 items-center justify-center rounded-xl p-2
-        bg-neutral-50 text-secondary-900 border border-neutral-300 text-xl text-bold shadow-sm
+        bg-neutral-50 text-secondary-900 border border-neutral-300 text-xl shadow-sm
         hover:border-primary-600 hover:text-primary-600 hover:shadow-md transition-all duration-300
         active:bg-primary-100 active:border-primary-700 active:text-primary-700 active:shadow-sm"
         @click="emit('storageHistory')"
@@ -87,7 +87,7 @@ const emit = defineEmits<{
         v-else
         type="button"
         class="group flex flex-row w-36 gap-2 items-center justify-center rounded-xl p-2
-        bg-neutral-50 text-secondary-900 border border-neutral-300 text-xl text-bold shadow-sm
+        bg-neutral-50 text-secondary-900 border border-neutral-300 text-xl shadow-sm
         hover:border-primary-600 hover:text-primary-600 hover:shadow-md transition-all duration-300
         active:bg-primary-100 active:border-primary-700 active:text-primary-700 active:shadow-sm"
         @click="emit('storageHistory')"
@@ -103,7 +103,7 @@ const emit = defineEmits<{
         v-if="rolUsuario !== 'Gerente de Operaciones'"
         type="button"
         class="group flex flex-row w-36 gap-2 items-center justify-center rounded-xl p-2
-        bg-primary-600 text-neutral-50 text-xl text-bold shadow-sm
+        bg-primary-600 text-neutral-50 text-xl shadow-sm
         hover:bg-neutral-50 hover:border hover:border-primary-600 hover:text-primary-600 hover:shadow-md transition-all duration-300
         active:bg-primary-200 active:border-primary-700 active:text-primary-700 active:shadow-md"
         @click="emit('storageIn')"
@@ -119,7 +119,7 @@ const emit = defineEmits<{
         v-if="rolUsuario !== 'Gerente de Operaciones'"
         type="button"
         class="group flex flex-row w-36 gap-2 items-center justify-center rounded-xl p-2
-        bg-secondary-900 text-neutral-50 text-xl text-bold shadow-sm
+        bg-secondary-900 text-neutral-50 text-xl shadow-sm
         hover:bg-neutral-50 hover:border hover:border-secondary-900 hover:text-secondary-900 hover:shadow-md transition-all duration-300
         active:bg-secondary-200 active:border-secondary-700 active:text-secondary-700 active:shadow-md"
         @click="emit('storageOut')"

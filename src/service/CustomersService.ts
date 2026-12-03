@@ -1,5 +1,5 @@
 import { api } from "@/lib/api-client"
-import type { Customer, Customers, RegisterCustomer, UpdateCustomer } from "@/types/CustomersDtos"
+import type { Customer, Customers, RegisterCustomer, UpdateCustomer } from "@/types/catalogs/CustomersDtos"
 
 export async function getCustomers(
     page = 1,

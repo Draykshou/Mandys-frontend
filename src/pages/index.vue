@@ -4,8 +4,8 @@ import { useRouter } from 'vue-router'
 import { ChefHat, Search, ShoppingBag, Utensils, Plus, Minus, LogIn, LogOut } from 'lucide-vue-next'
 import useAuth from '@/composables/useAuth'
 import { getMenuCombos, getMenuDishes, getMenuProducts, type MenuProduct } from '@/service/MenuService'
-import type { Combo } from '@/types/CombosDtos'
-import type { Dish } from '@/types/DishesDtos'
+import type { Combo } from '@/types/catalogs/CombosDtos'
+import type { Dish } from '@/types/catalogs/DishesDtos'
 
 definePage({
   meta: { public: true },

@@ -14,7 +14,7 @@ import { useExportCatalog } from '@/composables/useExportCatalog'
 import { getStorage, putStorage, inStorage, putOneStorage, outStorage, getOneStorage, inOneStorage, outOneStorage, getOneStorageHistory, getStorageHistory} from '@/service/StorageService'
 import { getBranches } from '@/service/BranchesService'
 import type { Storages, StoragesHistory, Storage, StorageIn, StorageOut } from '@/types/Storage'
-import type { Branch } from '@/types/BranchesDtos'
+import type { Branch } from '@/types/catalogs/BranchesDtos'
 import type { CatalogColumn, CatalogRow } from '@/types/CatalogColumns/catalog'
 
 // UI interna

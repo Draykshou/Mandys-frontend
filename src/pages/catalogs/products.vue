@@ -135,11 +135,11 @@ const cargarProductos = async (p = 1) => {
     productos.value = await getProducts(p, 20, filtro.busqueda, orderBy, IsSupply)
 
     paginaActual.value = productos.value?.page ?? 1
-    totalPaginas.value = productos.value?.totalPages ?? 1 
-    } catch (err) {
-      console.error('No se pudieron cargar los productos:', err)
-    } 
+    totalPaginas.value = productos.value?.totalPages ?? 1
+  } catch (err) {
+    console.error('No se pudieron cargar los productos:', err)
   }
+}
 
 // ---------------------------------------------------------------------------
 // Filtros, búsqueda y paginación
@@ -188,7 +188,7 @@ const insertarProducto = async (descripcion: string, IsSupply: boolean, precioVe
   try {
     const response = await postProduct(producto)
 
-     if (imagen && response.id) {
+    if (imagen && response.id) {
       await putProductImage(response.id, imagen);
     }
 
@@ -212,7 +212,7 @@ const actualizarProducto = async (descripcion: string, IsSupply: boolean, precio
   try {
     const response = await putProduct(productoActual.value?.id as number, producto)
 
-     if (imagen && response.id) {
+    if (imagen && response.id) {
       await putProductImage(response.id, imagen);
     }
     imageVersion.value = Date.now()
@@ -301,90 +301,44 @@ onMounted(() => cargarProductos())
 </script>
 
 <template>
-  <AppHeader/>
+  <AppHeader />
   <div class="flex h-screen bg-neutral-100 text-secondary-800 pt-16">
-    <AppSidebar/>
+    <AppSidebar />
 
     <div class="flex flex-1 flex-col overflow-hidden">
 
       <main class="flex-1 overflow-y-auto px-8 py-8">
-        <CatalogHeader
-          :can-insert="puedeModificar"
-          :titulo="definicionProductos.titulo"
-          :subtitulo="definicionProductos.subtitulo"
-          :texto-boton="definicionProductos.textoBoton"
-          @agregar="modalInsertarVisible = true"
-        />
+        <CatalogHeader :can-insert="puedeModificar" :titulo="definicionProductos.titulo"
+          :subtitulo="definicionProductos.subtitulo" :texto-boton="definicionProductos.textoBoton"
+          @agregar="modalInsertarVisible = true" />
 
-        <CatalogFilter
-          v-model:busqueda="filtro.busqueda"
-          v-model:categoria="filtro.categoria"
-          :categorias="definicionProductos.categorias"
-          @buscar="buscar"
-          @limpiar="limpiarFiltro"
-        />
+        <CatalogFilter v-model:busqueda="filtro.busqueda" v-model:categoria="filtro.categoria"
+          :categorias="definicionProductos.categorias" @buscar="buscar" @limpiar="limpiarFiltro" />
 
-        <ProductsTable
-          :productos="productos?.items ?? []"
-          :total-registros="productos?.totalCount ?? 0"
-          :pagina="paginaActual"
-          :total-paginas="totalPaginas"
-          :tamano-pagina="20"
-          :mostrar-acciones="puedeModificar"
-          :exportando="exportando"
-          @editar="abrirModalEditar"
-          @eliminar="abrirModalEliminar"
-          @ver-imagen="abrirModalImg"
-          @exportar="exportarTabla"
-          @cambiar-pagina="cambiarPagina"
-        />
+        <ProductsTable :productos="productos?.items ?? []" :total-registros="productos?.totalCount ?? 0"
+          :pagina="paginaActual" :total-paginas="totalPaginas" :tamano-pagina="20" :mostrar-acciones="puedeModificar"
+          :exportando="exportando" @editar="abrirModalEditar" @eliminar="abrirModalEliminar" @ver-imagen="abrirModalImg"
+          @exportar="exportarTabla" @cambiar-pagina="cambiarPagina" />
 
-        <ProductsModals
-          v-if="modalInsertarVisible"
-          :is-insert="true"
-          :modal-title="'Crear producto'"
-          :modal-subtitle="'Ingrese los datos del producto'"
-          @close="modalInsertarVisible = false"
-          @insert="insertarProducto"
-        />
+        <ProductsModals v-if="modalInsertarVisible" :is-insert="true" :modal-title="'Crear producto'"
+          :modal-subtitle="'Ingrese los datos del producto'" @close="modalInsertarVisible = false"
+          @insert="insertarProducto" />
 
-        <ProductsModals
-          v-if="modalEditarVisible"
-          :modal-title="'Modificar producto'"
-          :modal-subtitle="'cambie los datos del producto'"
-          :description="productoActual?.description"
-          :is-supply="productoActual?.isSupply"
-          :cost-price="productoActual?.costPrice"
-          :sale-price="productoActual?.salePrice"
-          :measure-unit="productoActual?.measureUnit"
-          :image-url="productoActual?.imageUrl"
-          @close="modalEditarVisible = false"
-          @update="actualizarProducto"
-        />
+        <ProductsModals v-if="modalEditarVisible" :modal-title="'Modificar producto'"
+          :modal-subtitle="'cambie los datos del producto'" :description="productoActual?.description"
+          :is-supply="productoActual?.isSupply" :cost-price="productoActual?.costPrice"
+          :sale-price="productoActual?.salePrice" :measure-unit="productoActual?.measureUnit"
+          :image-url="productoActual?.imageUrl" @close="modalEditarVisible = false" @update="actualizarProducto" />
 
-        <ProductsModals
-          v-if="modalEliminarVisible"
-          :is-delete="true"
-          :description="productoActual?.description"
-          @close="modalEliminarVisible = false"
-          @delete="eliminarProducto"
-        />
+        <ProductsModals v-if="modalEliminarVisible" :is-delete="true" :description="productoActual?.description"
+          @close="modalEliminarVisible = false" @delete="eliminarProducto" />
 
-        <ModalImg
-          v-if="modalImg"
-          :image="imgActual ?? null"
-          @close="modalImg = false"
-        >
+        <ModalImg v-if="modalImg" :image="imgActual ?? null" @close="modalImg = false">
 
         </ModalImg>
 
-        <AppToast
-          :visible="toast.visible"
-          :mensaje="toast.mensaje"
-          :tipo="toast.tipo"
-          :duracion="toast.duracion"
-          @cerrar="cerrarToast"
-        />
+        <AppToast :visible="toast.visible" :mensaje="toast.mensaje" :tipo="toast.tipo" :duracion="toast.duracion"
+          @cerrar="cerrarToast" />
       </main>
     </div>
   </div>
