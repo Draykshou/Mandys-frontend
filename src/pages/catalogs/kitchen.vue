@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { HubConnectionBuilder, LogLevel, type HubConnection } from '@microsoft/signalr'
 
 import AppHeader from '@/components/AppHeader.vue'
 import AppSidebar from '@/components/AppSidebar.vue'
@@ -90,12 +91,52 @@ watch(page, (page) => {
   loadOrders(page)
 })
 
+const apiBaseUrl = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
+const kitchenHubUrl = `${apiBaseUrl}/hubs/kitchen-orders`
+
+let hubConnection: HubConnection | null = null
+
+const connectKitchenHub = async () => {
+  hubConnection = new HubConnectionBuilder()
+    .withUrl(kitchenHubUrl, { withCredentials: true })
+    .withAutomaticReconnect()
+    .configureLogging(LogLevel.Warning)
+    .build()
+
+  hubConnection.on('OrdersUpdated', () => {
+    void loadOrders(page.value)
+  })
+
+  try {
+    await hubConnection.start()
+  } catch (err) {
+    console.error('No se pudo conectar al hub de cocina:', err)
+  }
+}
+
+const disconnectKitchenHub = async () => {
+  if (!hubConnection) return
+  hubConnection.off('OrdersUpdated')
+  try {
+    await hubConnection.stop()
+  } catch (err) {
+    console.error('Error al desconectar del hub de cocina:', err)
+  } finally {
+    hubConnection = null
+  }
+}
+
 onMounted(async () => {
   if (esAdministrador.value) {
     await loadBranches()
   } else {
     await loadOrders(1)
   }
+  await connectKitchenHub()
+})
+
+onUnmounted(() => {
+  void disconnectKitchenHub()
 })
 </script>
 
