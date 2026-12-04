@@ -6,7 +6,6 @@ export interface CashDiscrepancyEmail {
   declaredAmount: number
   theoreticalAmount: number
   reason: string
-  isTest?: boolean
 }
 
 function escapeHtml(value: string): string {
@@ -51,6 +50,15 @@ function emailErrorMessage(error: unknown): string {
   return 'EmailJS rechazó el envío sin proporcionar detalles.'
 }
 
+export function isCashDiscrepancyEmailConfigured(): boolean {
+  const { VITE_EMAILJS_SERVICE_ID, VITE_EMAILJS_TEMPLATE_ID, VITE_EMAILJS_PUBLIC_KEY } = import.meta.env
+  return Boolean(
+    VITE_EMAILJS_SERVICE_ID?.trim()
+    && VITE_EMAILJS_TEMPLATE_ID?.trim()
+    && VITE_EMAILJS_PUBLIC_KEY?.trim(),
+  )
+}
+
 function createEmailHtml(report: CashDiscrepancyEmail): string {
   const declaredAmount = formatCurrency(report.declaredAmount)
   const theoreticalAmount = formatCurrency(report.theoreticalAmount)
@@ -59,9 +67,6 @@ function createEmailHtml(report: CashDiscrepancyEmail): string {
   const reason = escapeHtml(report.reason).replaceAll('\n', '<br>')
   const logoUrl = import.meta.env.VITE_EMAIL_LOGO_URL
     || new URL(mandysLogoUrl, window.location.origin).href
-  const testNotice = report.isTest
-    ? '<div style="margin:0 0 20px;padding:12px 16px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#92400e;font-weight:bold;text-align:center">PRUEBA — Importes ficticios. No utilizar como registro de caja.</div>'
-    : ''
 
   return `
     <div style="margin:0;padding:32px 12px;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;color:#252525">
@@ -72,7 +77,6 @@ function createEmailHtml(report: CashDiscrepancyEmail): string {
           <p style="margin:8px 0 0;color:#fff1ed;font-size:14px">Se requiere revisión de operaciones</p>
         </div>
         <div style="padding:28px 32px">
-          ${testNotice}
           <p style="margin:0 0 20px;font-size:15px;line-height:1.6">Se registró una diferencia durante el corte de caja de la siguiente sucursal:</p>
           <div style="margin-bottom:20px;padding:14px 16px;background:#fff5f2;border-left:4px solid #b73520;border-radius:8px">
             <span style="display:block;color:#6b7280;font-size:12px;text-transform:uppercase;letter-spacing:.06em">Sucursal</span>
@@ -118,19 +122,17 @@ export async function sendCashDiscrepancyEmail(report: CashDiscrepancyEmail): Pr
   }
 
   const difference = report.declaredAmount - report.theoreticalAmount
-  const testPrefix = report.isTest ? '[PRUEBA] ' : ''
   try {
     await emailjs.send(
       VITE_EMAILJS_SERVICE_ID,
       VITE_EMAILJS_TEMPLATE_ID,
       {
-        subject: `${testPrefix}Descuadre de caja - ${report.branchName}`,
+        subject: `Descuadre de caja - ${report.branchName}`,
         branch_name: report.branchName,
         declared_amount: formatCurrency(report.declaredAmount),
         theoretical_amount: formatCurrency(report.theoreticalAmount),
         difference: formatCurrency(difference),
         reason: report.reason,
-        is_test: report.isTest ? 'PRUEBA - importes ficticios' : '',
         html_content: createEmailHtml(report),
       },
       { publicKey: VITE_EMAILJS_PUBLIC_KEY },

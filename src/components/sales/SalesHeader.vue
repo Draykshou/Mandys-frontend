@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Banknote } from 'lucide-vue-next'
 import type { Branch } from '@/types/BranchesDtos'
+import type { CashRegister } from '@/types/CashRegisterDtos'
 
 const props = withDefaults(
   defineProps<{
@@ -8,12 +9,18 @@ const props = withDefaults(
     branches: Branch[]
     selectedBranchId: number | undefined
     selectedBranchName?: string
+    cashRegisters?: CashRegister[]
+    selectedCashRegisterId?: number
+    cashCutDisabled?: boolean
     showCashCut?: boolean
   }>(),
   {
     rolUsuario: '',
     selectedBranchId: undefined,
     selectedBranchName: '',
+    cashRegisters: () => [],
+    selectedCashRegisterId: undefined,
+    cashCutDisabled: false,
     showCashCut: true,
   },
 )
@@ -21,6 +28,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   cashCut: []
   'update:selectedBranchId': [value: number]
+  'update:selectedCashRegisterId': [value: number]
 }>()
 </script>
 
@@ -48,12 +56,26 @@ const emit = defineEmits<{
           </option>
         </select>
       </div>
+      <div v-if="props.cashRegisters.length" class="mb-4 rounded-xl bg-neutral-50 p-4">
+        <label class="font-bold" for="cash-register">Caja: </label>
+        <select
+          id="cash-register"
+          :value="props.selectedCashRegisterId"
+          class="rounded-xl bg-neutral-100 p-2"
+          @change="emit('update:selectedCashRegisterId', Number(($event.target as HTMLSelectElement).value))"
+        >
+          <option v-for="register in props.cashRegisters" :key="register.id" :value="register.id">
+            {{ register.fullName }}
+          </option>
+        </select>
+      </div>
     </div>
 
     <button
       v-if="props.showCashCut && props.rolUsuario === 'Gerente Sucursal'"
       type="button"
-      class="group flex w-40 flex-row items-center justify-center gap-2 rounded-xl bg-primary-600 p-2 text-xl text-neutral-50 shadow-sm transition-all duration-300 hover:border hover:border-primary-600 hover:bg-neutral-50 hover:text-primary-600 hover:shadow-md active:border-primary-700 active:bg-primary-200 active:text-primary-700 active:shadow-md"
+      :disabled="props.cashCutDisabled"
+      class="group flex w-40 flex-row items-center justify-center gap-2 rounded-xl bg-primary-600 p-2 text-xl text-neutral-50 shadow-sm transition-all duration-300 hover:border hover:border-primary-600 hover:bg-neutral-50 hover:text-primary-600 hover:shadow-md active:border-primary-700 active:bg-primary-200 active:text-primary-700 active:shadow-md disabled:cursor-not-allowed disabled:opacity-50"
       @click="emit('cashCut')"
     >
       <Banknote

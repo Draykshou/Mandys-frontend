@@ -6,23 +6,20 @@ import BaseModal from '@/components/ui/BaseModal.vue'
 const props = withDefaults(
   defineProps<{
     open: boolean
-    comparisonAmount?: number
+    comparisonAmount: number
     branchName: string
     sending?: boolean
     emailEnabled?: boolean
-    emailTestMode?: boolean
   }>(),
   {
-    comparisonAmount: 1250.5,
     sending: false,
     emailEnabled: false,
-    emailTestMode: false,
   },
 )
 
 const emit = defineEmits<{
   close: []
-  cutConfirmed: []
+  cutConfirmed: [declaredAmount: number]
   discrepancyReported: [report: {
     branchName: string
     declaredAmount: number
@@ -70,7 +67,8 @@ function compareAmount() {
 }
 
 function confirmCut() {
-  emit('cutConfirmed')
+  if (confirmedAmount.value === null) return
+  emit('cutConfirmed', confirmedAmount.value)
 }
 
 function confirmDiscrepancyReport() {
@@ -113,17 +111,15 @@ function confirmDiscrepancyReport() {
         />
       </div>
       <p class="mt-2 text-sm text-neutral-500">
-        El total ficticio se mostrará después de comparar el importe.
+        El total teórico de las órdenes de esta caja se mostrará al comparar.
       </p>
     </div>
 
     <div class="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="status">
       {{
-        props.emailTestMode
-          ? 'Se enviará un correo marcado como PRUEBA con importes ficticios.'
-          : props.emailEnabled
+        props.emailEnabled
           ? 'Al confirmar, los datos del descuadre se enviarán a Operaciones por correo.'
-          : 'Modo de prueba: se usa un total ficticio y no se enviará correo a Operaciones.'
+          : 'El envío de correo no está configurado.'
       }}
     </div>
 
@@ -140,7 +136,7 @@ function confirmDiscrepancyReport() {
           <dd class="font-semibold">{{ formatCurrency(confirmedAmount) }}</dd>
         </div>
         <div class="flex justify-between gap-4">
-          <dt>Total ficticio</dt>
+          <dt>Total teórico</dt>
           <dd class="font-semibold">{{ formatCurrency(props.comparisonAmount) }}</dd>
         </div>
         <div class="flex justify-between gap-4 border-t border-neutral-200 pt-2">
@@ -177,7 +173,7 @@ function confirmDiscrepancyReport() {
       role="status"
     >
       <h3 class="font-semibold">
-        {{ props.emailEnabled ? 'Confirma el envío del reporte' : 'Revisa el reporte de prueba' }}
+        {{ props.emailEnabled ? 'Confirma el envío del reporte' : 'No se puede enviar el reporte' }}
       </h3>
       <p class="mt-2">{{ reason.trim() }}</p>
     </div>
@@ -229,14 +225,14 @@ function confirmDiscrepancyReport() {
         </button>
         <button
           type="button"
-          :disabled="props.sending"
+          :disabled="props.sending || !props.emailEnabled"
           class="rounded-xl bg-red-600 px-8 py-3 text-sm font-bold text-white shadow-md transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
           @click="confirmDiscrepancyReport"
         >
           {{
             props.emailEnabled
               ? props.sending ? 'Enviando correo…' : 'Confirmar envío'
-              : 'Finalizar simulación'
+              : 'Correo no configurado'
           }}
         </button>
       </template>
