@@ -11,12 +11,6 @@ export interface OrderRequest {
     comboId: number;
     quantity: number;
   }[];
-  cardPayment: {
-    cardNumber: string;
-    cardHolder: string;
-    expiryDate: string;
-    cvv: string;
-  };
   customerId: number | null;
   pointsToSpend: number | null;
   amountPaid: number | null;

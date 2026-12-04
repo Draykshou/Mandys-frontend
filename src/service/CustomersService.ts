@@ -5,6 +5,7 @@ export async function getCustomers(
     page = 1,
     pageSize = 20,
     search = '',
+    email = '',
     orderBy = ''
 ) {
     const response = await api.get<Customers>('/customers', {
@@ -12,6 +13,7 @@ export async function getCustomers(
             page,
             pageSize,
             search: search || undefined,
+            email: email || undefined,
             orderBy,
         }
     })

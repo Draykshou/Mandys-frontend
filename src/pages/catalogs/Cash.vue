@@ -1,16 +1,18 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 // UI externa
 import AppHeader from '@/components/AppHeader.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import Button from '@/components/ui/Button.vue';
-import { ShoppingBag, Search, CircleX, CircleCheck, ChevronRight, ChevronLeft, Trash, CircleArrowRight, CircleArrowLeft } from 'lucide-vue-next'
+import { ShoppingBag, Search, CircleX, CircleCheck, ChevronRight, ChevronLeft, Trash, CircleArrowRight, CircleArrowLeft, Tag } from 'lucide-vue-next'
 
 import type { MenuItem } from '@/types/Menu';
 import type { OrderRequest } from '@/types/Orders';
+import type { Customer } from '@/types/catalogs/CustomersDtos';
 // Servicios y tipos
 import { getMenuProducts, getMenuDishes, getMenuCombos } from '@/service/MenuService';
+import { getCustomers } from '@/service/CustomersService';
 
 const titulo = ref('Menu')
 const subtitulo = ref('Consulta el menu del restaurante')
@@ -115,6 +117,59 @@ const EliminarProductoDeOrden = (producto: OrderMenuItem) => {
 }
 
 // ------------------------------ Apartado Venta -------------------------------------------
+const correoUsuario = ref('')
+const cliente = ref<Customer | null>(null)
+const sePuedeAplicarDescuento = ref(false)
+const mostrarResultadoBusquedaUsuario = ref(false)
+const aplicarDescuento = ref(false)
+
+const buscarUsuario = async (correo: string) => {
+  cliente.value = null
+  mostrarResultadoBusquedaUsuario.value = false
+  sePuedeAplicarDescuento.value = false
+
+  console.log('Buscando usuario con correo:', correo)
+  await getCustomers(1, 20, '', correo, '')
+    .then(response => {
+      if (response.items.length > 0 && correoUsuario.value !== '') {
+        sePuedeAplicarDescuento.value = true
+        cliente.value = response.items[0]
+      } else {
+        sePuedeAplicarDescuento.value = false
+        cliente.value = null
+      }
+      mostrarResultadoBusquedaUsuario.value = true
+    })
+    .catch(error => {
+      console.error('Error al buscar usuario:', error)
+      sePuedeAplicarDescuento.value = false
+      mostrarResultadoBusquedaUsuario.value = true
+    })
+    console.log('Usuario encontrado:', cliente.value)
+}
+
+const importeOrden = computed(() =>
+  ordenItems.value.reduce((total, item) => total + item.price * item.quantity, 0)
+)
+
+// Descuento aplicable según los puntos del cliente
+const descuentoOrden = computed(() =>
+  aplicarDescuento.value
+    ? Math.min(importeOrden.value, cliente.value?.points ?? 0)
+    : 0
+)
+
+// Importe final después de aplicar el descuento
+const importeTotal = computed(() =>
+  importeOrden.value - descuentoOrden.value
+)
+
+const confirmarVenta = () => {
+  
+}
+
+
+// ------------------------------ Flujo de la vista -------------------------------------------
 const ordenEnCurso = ref(false)
 const ventaEnCurso = ref(false)
 
@@ -136,6 +191,8 @@ const estadoOrden = () => {
 const estadoVenta = () => {
   ventaEnCurso.value = true
   ordenEnCurso.value = false
+  sePuedeAplicarDescuento.value = false
+  mostrarResultadoBusquedaUsuario.value = false
   titulo.value = 'Realizar venta'
   subtitulo.value = 'Confirma los datos de la orden y realiza la venta'
 }
@@ -186,7 +243,6 @@ onMounted(async () => {
           </div>
           <div v-if="ventaEnCurso" class="flex flex-row gap-4">
             <Button label="Atras" :icon="CircleArrowLeft" variant="secondary" width="w-48" @click="estadoOrden" />
-            <Button label="Confirmar" :icon="CircleCheck" variant="primary" width="w-48" @click="" />
           </div>
         </div>
       </div>
@@ -338,7 +394,33 @@ onMounted(async () => {
 
                 <hr class="my-2 w-full border-neutral-200" />
 
-                <p class="font-semibold">Descuentos</p>
+                <div class="flex flex-col text-center justify-center items-center gap-2">
+                  <h3 class="font-bold">Aplicar descuentos</h3>
+                  <p >Ingrese un correo para validar usuario</p>
+                  <input v-model="correoUsuario" type="text" placeholder="Correo electrónico" class="w-64 my-4 rounded-xl border border-neutral-300 bg-neutral-50
+                    py-2 pl-3 pr-3 text-secondary-900 outline-none
+                    focus:border-primary-600 focus:ring-2 focus:ring-primary-100
+                    transition-all duration-200"
+                  />
+                  <Button label="Buscar usuario" :icon="Search" variant="primary" width="w-48" @click="buscarUsuario(correoUsuario)" />
+                  <p v-if="mostrarResultadoBusquedaUsuario" class="text-sm"
+                    :class="sePuedeAplicarDescuento ? 'text-green-600' : 'text-red-600'">
+                    {{ sePuedeAplicarDescuento ? 'Hola ' + cliente?.firstName + ' ' + cliente?.fatherLastName + '. Puede aplicar el descuento.' : 'Usuario no encontrado. No se puede aplicar el descuento.' }}
+                  </p>
+                  <p v-if="sePuedeAplicarDescuento" class="text-sm">Puntos disponibles: <span class="text-primary-600">{{ cliente?.points }}</span></p>
+                  <Button v-if="sePuedeAplicarDescuento && !aplicarDescuento" label="Aplicar descuento" :icon="Tag" variant="secondary" width="w-64" @click="aplicarDescuento = true" />
+                  <Button v-if="sePuedeAplicarDescuento && aplicarDescuento" label="Cancelar descuento" :icon="CircleX" variant="secondary" width="w-64" @click="aplicarDescuento = false" />
+                </div>
+
+                <hr class="my-2 w-full border-neutral-200" />
+
+                <div class="flex flex-col pt-4 text-center justify-center items-center gap-2">
+                  <h3 class="font-bold">Total de la orden</h3>
+                  <p>Total de la orden: <span class="text-primary-600">{{ '$ ' + importeOrden.toFixed(2) }}</span></p>
+                  <p>Descuento: <span class="text-primary-600">{{ aplicarDescuento ? '-$ ' + descuentoOrden.toFixed(2) : 'Sin descuento' }}</span></p>
+                  <p>Importe total: <span class="text-primary-600">{{ '$ ' + importeTotal.toFixed(2) }}</span></p>
+                  <Button label="Confirmar" :icon="CircleCheck" variant="primary" width="w-48" @click="confirmarVenta" />
+                </div>
 
               </div>
             </section>
