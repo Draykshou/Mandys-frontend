@@ -15,6 +15,10 @@ import { getOrdersCash } from '@/service/OrderCashService'
 import { formatCurrency } from '@/utils/format'
 import type { Order, Orders } from '@/types/Orders'
 
+definePage({
+  meta: { roles: ["Cajero", "Administrador"] },
+});
+
 // ---------------------------------------------------------------------------
 // Avisos
 // ---------------------------------------------------------------------------
@@ -31,7 +35,6 @@ const encabezado = {
 // ---------------------------------------------------------------------------
 // Estado de la vista
 // ---------------------------------------------------------------------------
-/** Valor de `status` que el servicio reconoce para las órdenes pendientes. */
 const ESTADO_PENDIENTE = 'en preparación'
 const REGISTROS_POR_PAGINA = 20
 
