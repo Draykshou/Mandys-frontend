@@ -142,6 +142,21 @@ body,
       transition-colors duration-150
       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500;
   }
+
+  .palette-outline {
+    border: 1px solid var(--color-primary-200);
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .palette-outline:hover:not(:disabled) {
+    border-color: var(--color-primary-300);
+    background-color: var(--color-primary-50);
+  }
+
+  .palette-outline:focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
+  }
 }
 
 /* ---------------------------------------------------------
