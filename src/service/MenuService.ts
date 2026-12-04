@@ -45,23 +45,73 @@ const requireBranchId = (branchId: number): number => {
   return branchId
 }
 
-export async function getMenuCombos(branchId: number): Promise<MenuCombo[]> {
+export async function getMenuItemsCombos(branchId: number): Promise<MenuCombo[]> {
   const response = await api.get<MenuResponse<MenuCombo>>(
     `/branches/${requireBranchId(branchId)}/menu/combos`,
   )
   return getItems(response.data)
 }
 
-export async function getMenuDishes(branchId: number): Promise<MenuDish[]> {
+export async function getMenuItemsDishes(branchId: number): Promise<MenuDish[]> {
   const response = await api.get<MenuResponse<MenuDish>>(
     `/branches/${requireBranchId(branchId)}/menu/dishes`,
   )
   return getItems(response.data)
 }
 
-export async function getMenuProducts(branchId: number): Promise<MenuProduct[]> {
+export async function getMenuItemsProducts(branchId: number): Promise<MenuProduct[]> {
   const response = await api.get<MenuResponse<MenuProduct>>(
     `/branches/${requireBranchId(branchId)}/menu/products`,
   )
   return getItems(response.data)
+}
+
+// Productos
+export async function getMenuProducts(branchId: number, page = 1, pageSize = 20, search = '', orderBy = '') {
+  const response = await api.get<MenuProducts>(`/branches/${branchId}/menu/products`,
+    {
+      params: {
+        page,
+        pageSize,
+        search: search || undefined,
+        orderBy,
+      }
+    }
+  )
+
+  return response.data
+}
+
+
+// Platillos
+export async function getMenuDishes(branchId: number, page = 1, pageSize = 20, search = '', orderBy = '') {
+  const response = await api.get<MenuDishes>(`/branches/${branchId}/menu/dishes`,
+    {
+      params: {
+        page,
+        pageSize,
+        search: search || undefined,
+        orderBy,
+      }
+    }
+  )
+
+  return response.data
+}
+
+
+// Combos
+export async function getMenuCombos(branchId: number, page = 1, pageSize = 20, search = '', orderBy = '') {
+  const response = await api.get<MenuCombos>(`/branches/${branchId}/menu/combos`,
+    {
+      params: {
+        page,
+        pageSize,
+        search: search || undefined,
+        orderBy,
+      }
+    }
+  )
+
+  return response.data
 }

@@ -10,12 +10,14 @@ interface Props {
   variant?: ButtonVariant
   width?: string
   iconSize?: number
+  disabled?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   variant: 'neutral',
   width: 'w-36',
-  iconSize: 20
+  iconSize: 20,
+  disabled: false
 })
 
 const emit = defineEmits<{
@@ -66,12 +68,14 @@ const iconVariants: Record<ButtonVariant, string> = {
 <template>
   <button
     type="button"
+    :disabled="disabled"
     :class="[
       'group flex flex-row gap-2 items-center justify-center rounded-xl p-2',
       width,
-      'text-xl shadow-sm',
-      'transition-all duration-300',
-      'hover:shadow-md active:shadow-md',
+      'text-xl shadow-sm transition-all duration-300',
+      disabled
+        ? 'opacity-40 cursor-not-allowed shadow-none'
+        : 'hover:shadow-md active:shadow-md',
       variants[variant]
     ]"
     @click="emit('click')"

@@ -1,28 +1,43 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 // UI externa
 import AppHeader from '@/components/AppHeader.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import Button from '@/components/ui/Button.vue';
-import { ShoppingBag, Search, CircleX, CircleCheck, ChevronRight, ChevronLeft, Trash, CircleArrowRight, CircleArrowLeft, Tag } from 'lucide-vue-next'
+import { ShoppingBag, Search, CircleX, CircleCheck, ChevronRight, ChevronLeft, Trash, CircleArrowRight, CircleArrowLeft, Tag, X } from 'lucide-vue-next'
+import AppToast from '@/components/AppToast.vue'
+import { useToast } from '@/composables/useToast'
 
+// Servicios y tipos
+import useAuth from '@/composables/useAuth'
+import { getMenuProducts, getMenuDishes, getMenuCombos } from '@/service/MenuService';
+import { getCustomers } from '@/service/CustomersService';
+import { createOrderCash } from '@/service/OrdersService';
 import type { MenuItem } from '@/types/Menu';
 import type { OrderRequest } from '@/types/Orders';
 import type { Customer } from '@/types/catalogs/CustomersDtos';
-// Servicios y tipos
-import { getMenuProducts, getMenuDishes, getMenuCombos } from '@/service/MenuService';
-import { getCustomers } from '@/service/CustomersService';
+import axios from 'axios';
+
+
+definePage({
+  meta: { roles: ["Cajero", "Administrador"]},
+});
 
 const titulo = ref('Menu')
 const subtitulo = ref('Consulta el menu del restaurante')
+
+const { state: toast, mostrar: mostrarToast, cerrar: cerrarToast } = useToast()
+
+const { state: sesion } = useAuth()
+const rolUsuario = computed(() => sesion.value.user?.role ?? '')
+
 
 // ------------------------------ Tabla Menu -------------------------------------------
 
 const busqueda = ref('')
 
 const branchId = ref(2)
-const loading = ref(false)
 const menu = ref<MenuItem[]>([])
 
 const menuCargado = ref(0)
@@ -52,7 +67,7 @@ const getMenu = async () => {
   try {
     while (menuCargado.value < menuTope.value && catalogoActual.value < sources.length) {
       const source = sources[catalogoActual.value]
-      const res = await source.getData(branchId.value, ultimaPagina.value + 1, 10, '', 'name')
+      const res = await source.getData(branchId.value, ultimaPagina.value + 1, 10, busqueda.value, 'name')
 
       const nuevosItems = res.items.map(item => ({ ...item, type: source.type })) as MenuItem[]
 
@@ -83,6 +98,22 @@ const getMenu = async () => {
   }
 }
 
+const reiniciarMenu = () => {
+  menu.value = []
+  menuCargado.value = 0
+  menuTope.value = 20
+  catalogoActual.value = 0
+  ultimaPagina.value = 0
+}
+
+watch(busqueda, (_nuevaBusqueda, _busquedaAnterior, onCleanup) => {
+  const timeout = setTimeout(async () => {
+    reiniciarMenu()
+    await getMenu()
+  }, 300)
+
+  onCleanup(() => clearTimeout(timeout))
+})
 
 const onScroll = (e: Event) => {
   const el = e.target as HTMLElement
@@ -95,8 +126,6 @@ const onScroll = (e: Event) => {
 // ------------------------------ Tabla Orden -------------------------------------------
 
 const ordenItems = ref<OrderMenuItem[]>([])
-
-
 
 export type OrderMenuItem = MenuItem & {
   quantity: number;
@@ -164,8 +193,57 @@ const importeTotal = computed(() =>
   importeOrden.value - descuentoOrden.value
 )
 
-const confirmarVenta = () => {
-  
+const confirmarVenta = async () => {
+  const payload: OrderRequest = {
+    products: ordenItems.value
+      .filter(item => item.type === 'product')
+      .map(item => ({
+        productId: item.id,
+        quantity: item.quantity
+      })),
+
+    dishes: ordenItems.value
+      .filter(item => item.type === 'dish')
+      .map(item => ({
+        dishId: item.id,
+        quantity: item.quantity
+      })),
+
+    combos: ordenItems.value
+      .filter(item => item.type === 'combo')
+      .map(item => ({
+        comboId: item.id,
+        quantity: item.quantity
+      })),
+
+    customerId: cliente.value?.id ?? null,
+
+    pointsToSpend: aplicarDescuento.value
+      ? descuentoOrden.value
+      : null,
+
+    amountPaid: importeTotal.value
+  }
+
+  try {
+    await createOrderCash(payload)
+    mostrarToast('Orden creada correctamente', 'exito')
+    console.log('Venta registrada correctamente:', payload)
+    estadoMenu()
+  } catch (error) {
+    console.error('Error al registrar la venta:', error)
+    mostrarToast(obtenerMensajeError(error, 'No se pudo crear la orden'), 'error')
+  }
+}
+
+const obtenerMensajeError = (err: unknown, mensajePorDefecto: string) => {
+  if (axios.isAxiosError(err)) {
+    const mensaje = err.response?.data?.message
+    if (typeof mensaje === 'string' && mensaje.trim() !== '') {
+      return mensaje
+    }
+  }
+  return mensajePorDefecto
 }
 
 
@@ -189,6 +267,8 @@ const estadoOrden = () => {
 }
 
 const estadoVenta = () => {
+  cliente.value = null
+  correoUsuario.value = ''
   ventaEnCurso.value = true
   ordenEnCurso.value = false
   sePuedeAplicarDescuento.value = false
@@ -199,7 +279,7 @@ const estadoVenta = () => {
 
 onMounted(async () => {
   try {
-    loading.value = true
+    branchId.value = sesion.value.user?.branchId ?? 2
 
     menu.value = []
     ultimaPagina.value = 0
@@ -214,8 +294,6 @@ onMounted(async () => {
   } catch (error) {
     console.error('Error al obtener el menú:', error)
 
-  } finally {
-    loading.value = false
   }
 })
 
@@ -254,6 +332,9 @@ onMounted(async () => {
               py-2 pl-10 pr-3 text-secondary-900 outline-none
               focus:border-primary-600 focus:ring-2 focus:ring-primary-100
               transition-all duration-200" />
+          <button v-if="busqueda" class="absolute right-3 top-1/2 -translate-y-1/2" @click="busqueda = ''">
+            <X :size="20" class="text-secondary-500 hover:text-primary-600" />
+          </button>
         </div>
 
         <!-- Menu y ordenes -->
@@ -427,6 +508,8 @@ onMounted(async () => {
           </div>
         </div>
       </div>
+      <AppToast :visible="toast.visible" :mensaje="toast.mensaje" :tipo="toast.tipo" :duracion="toast.duracion"
+          @cerrar="cerrarToast" />
     </main>
 
   </div>

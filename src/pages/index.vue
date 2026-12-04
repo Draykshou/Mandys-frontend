@@ -10,9 +10,9 @@ import useCart, { type CartItem } from '@/composables/useCart'
 import { useToast } from '@/composables/useToast'
 import AppToast from '@/components/AppToast.vue'
 import {
-  getMenuCombos,
-  getMenuDishes,
-  getMenuProducts,
+  getMenuItemsCombos,
+  getMenuItemsDishes,
+  getMenuItemsProducts,
   type MenuCombo,
   type MenuDish,
   type MenuProduct,
@@ -146,9 +146,9 @@ const loadMenu = async () => {
   loading.value = true
   try {
     const [comboItems, dishItems, productItems] = await Promise.all([
-      getMenuCombos(branchId),
-      getMenuDishes(branchId),
-      getMenuProducts(branchId),
+      getMenuItemsCombos(branchId),
+      getMenuItemsDishes(branchId),
+      getMenuItemsProducts(branchId),
     ])
     const dishesById = new Map(dishItems.map((dish) => [dish.id, dish]))
     const productsById = new Map(productItems.map((product) => [product.id, product]))
