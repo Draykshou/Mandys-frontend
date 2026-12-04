@@ -13,7 +13,7 @@ import { useToast } from '@/composables/useToast'
 import useAuth from '@/composables/useAuth'
 import { getMenuProducts, getMenuDishes, getMenuCombos } from '@/service/MenuService';
 import { getCustomers } from '@/service/CustomersService';
-import { createOrderCash } from '@/service/OrdersService';
+import { createOrderCash } from '@/service/OrderCashService';
 import type { MenuItem } from '@/types/Menu';
 import type { OrderRequest } from '@/types/Orders';
 import type { Customer } from '@/types/catalogs/CustomersDtos';
@@ -151,6 +151,7 @@ const cliente = ref<Customer | null>(null)
 const sePuedeAplicarDescuento = ref(false)
 const mostrarResultadoBusquedaUsuario = ref(false)
 const aplicarDescuento = ref(false)
+const cantidadPagada = ref(0)
 
 const buscarUsuario = async (correo: string) => {
   cliente.value = null
@@ -190,7 +191,11 @@ const descuentoOrden = computed(() =>
 
 // Importe final después de aplicar el descuento
 const importeTotal = computed(() =>
-  importeOrden.value - descuentoOrden.value
+  Number((importeOrden.value - descuentoOrden.value).toFixed(2))
+)
+
+const cambio = computed(() =>
+  Number(Math.max(0, cantidadPagada.value - importeTotal.value).toFixed(2))
 )
 
 const confirmarVenta = async () => {
@@ -222,12 +227,12 @@ const confirmarVenta = async () => {
       ? descuentoOrden.value
       : null,
 
-    amountPaid: importeTotal.value
+    amountPaid: cantidadPagada.value
   }
 
   try {
     await createOrderCash(payload)
-    mostrarToast('Orden creada correctamente', 'exito')
+    await mostrarToast(cambio.value > 0 ? 'Orden creada correctamente. Cambio a devolver: $ ' + cambio.value : 'Orden creada correctamente', 'exito')
     console.log('Venta registrada correctamente:', payload)
     estadoMenu()
   } catch (error) {
@@ -271,6 +276,7 @@ const estadoVenta = () => {
   correoUsuario.value = ''
   ventaEnCurso.value = true
   ordenEnCurso.value = false
+  cantidadPagada.value = 0
   sePuedeAplicarDescuento.value = false
   mostrarResultadoBusquedaUsuario.value = false
   titulo.value = 'Realizar venta'
@@ -286,6 +292,7 @@ onMounted(async () => {
     catalogoActual.value = 0
     menuCargado.value = 0
     menuTope.value = 20
+    cantidadPagada.value = 0
 
     console.log("llamada al metodo")
     await getMenu()
@@ -499,8 +506,23 @@ onMounted(async () => {
                   <h3 class="font-bold">Total de la orden</h3>
                   <p>Total de la orden: <span class="text-primary-600">{{ '$ ' + importeOrden.toFixed(2) }}</span></p>
                   <p>Descuento: <span class="text-primary-600">{{ aplicarDescuento ? '-$ ' + descuentoOrden.toFixed(2) : 'Sin descuento' }}</span></p>
-                  <p>Importe total: <span class="text-primary-600">{{ '$ ' + importeTotal.toFixed(2) }}</span></p>
-                  <Button label="Confirmar" :icon="CircleCheck" variant="primary" width="w-48" @click="confirmarVenta" />
+                  <p>Importe total: <span class="text-primary-600">{{ '$ ' + importeTotal }}</span></p>
+                  <input
+                    id="cantidadPagada"
+                    v-model.number="cantidadPagada"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    class="w-48 rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-center text-secondary-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 transition-all duration-200"
+                  />
+                  <p v-if="cambio > 0" class="text-sm font-semibold">
+                    Cambio a devolver:
+                    <span class="text-primary-600">
+                      {{ '$ ' + cambio.toFixed(2) }}
+                    </span>
+                  </p>
+                  <Button :disabled="cantidadPagada < importeTotal" label="Confirmar" :icon="CircleCheck" variant="primary" width="w-48" @click="confirmarVenta" />
                 </div>
 
               </div>
