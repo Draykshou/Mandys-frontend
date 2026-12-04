@@ -9,7 +9,7 @@ interface ApiError {
 export function mensajeDeError(err: unknown, porDefecto: string): string {
   const apiError = err as ApiError | undefined
   if (apiError?.code === 'ERR_NETWORK') {
-    return 'No se pudo conectar con el servidor. Verifica que la API esté ejecutándose en http://localhost:8080.'
+    return 'No se pudo conectar con el servidor. Verifica que la API esté ejecutándose en http://localhost:8081.'
   }
   const message = apiError?.response?.data?.message
   return message ? `Error: ${message}` : porDefecto

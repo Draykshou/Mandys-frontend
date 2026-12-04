@@ -16,7 +16,7 @@ router.beforeEach(async (to) => {
 
   // El menú es público: no debe bloquearse por una sesión ausente
   // ni provocar una llamada innecesaria a /users/me.
-  if (to.path === "/") {
+  if (to.path === "/" || to.path === "/checkout") {
     return true;
   }
 

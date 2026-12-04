@@ -2,8 +2,8 @@
 import { ref, computed, onMounted, nextTick } from 'vue'
 import { X, Search, Trash2, Check } from 'lucide-vue-next'
 import { getProducts } from '@/service/ProductsService'
-import type { Product } from '@/types/ProductsDtos'
-import type { Recipe } from '@/types/DishesDtos'
+import type { Product } from '@/types/catalogs/ProductsDtos'
+import type { Recipe } from '@/types/catalogs/DishesDtos'
 import {
   ABREVIATURAS,
   costoInsumo,

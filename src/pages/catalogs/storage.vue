@@ -180,7 +180,7 @@ const loadBranches = async () => {
       //console.log('Cargar sucursal: ' + selectedBranchId.value)
     }
     else if(branches.value.length > 0){
-      selectedBranchId.value = auth.value.user?.branchId
+      selectedBranchId.value = auth.value.user?.branchId ?? undefined
       selectedBranchName.value = branches.value.find(b => b.id === selectedBranchId.value)?.name ?? '' 
       selectedBranchType.value = branches.value.find(b => b.id === selectedBranchId.value)?.warehouseOnly
       //console.log('Cargar sucursal con id: ' + selectedBranchId.value + '. Y nombre: ' + selectedBranchName.value)

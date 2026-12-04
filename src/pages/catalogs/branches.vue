@@ -13,7 +13,7 @@ import { useToast } from '@/composables/useToast'
 import { useExportCatalog } from '@/composables/useExportCatalog'
 
 import type { CatalogColumn, CatalogRow } from '@/types/CatalogColumns/catalog'
-import type { Branch, Branches, CreateBranch, UpdateBranch } from '@/types/BranchesDtos'
+import type { Branch, Branches, CreateBranch, UpdateBranch } from '@/types/catalogs/BranchesDtos'
 
 import { postBranch, putBranch, deleteBranch, getBranches} from '@/service/BranchesService'
 

@@ -64,4 +64,3 @@ export interface StoragesHistory {
   totalPages: number
   items: StorageHistory[]
 }
-

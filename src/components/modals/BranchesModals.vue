@@ -4,7 +4,7 @@ import { OctagonAlert } from 'lucide-vue-next'
 
 
 import DeleteModal from '@/components/modals/DeleteModal.vue'
-import type { Branch } from '@/types/BranchesDtos'
+import type { Branch } from '@/types/catalogs/BranchesDtos'
 
 const props = defineProps<{
   isInsert?: boolean
