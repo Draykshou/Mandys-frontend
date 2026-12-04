@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { ArrowLeft, Check, CreditCard, MapPin, Wallet } from 'lucide-vue-next'
+import { isAxiosError } from 'axios'
+import { ArrowLeft, Check, Wallet } from 'lucide-vue-next'
 import useActiveBranch from '@/composables/useActiveBranch'
 import useAuth from '@/composables/useAuth'
 import useCart from '@/composables/useCart'
+import { createOrder } from '@/service/OrdersService'
 
 definePage({ meta: { public: true } })
-
-type PaymentMethod = 'cash' | 'card' | 'transfer'
-type FulfillmentMethod = 'pickup' | 'delivery'
 
 const router = useRouter()
 const { state: authState, loadUser } = useAuth()
@@ -25,15 +24,30 @@ const {
 const customerName = ref('')
 const email = ref('')
 const phone = ref('')
-const fulfillment = ref<FulfillmentMethod>('pickup')
-const deliveryAddress = ref('')
-const paymentMethod = ref<PaymentMethod>('cash')
+const paymentMethod = ref<'cash'>('cash')
 const formError = ref('')
 const confirmed = ref(false)
+const submitting = ref(false)
 
 const branchName = computed(
   () => branches.value.find((branch) => branch.id === selectedBranchId.value)?.name ?? '',
 )
+
+const getServerErrorMessage = (data: unknown): string | undefined => {
+  if (typeof data === 'string') return data
+  if (data === null || typeof data !== 'object') return undefined
+
+  const body = data as {
+    message?: unknown
+    title?: unknown
+    detail?: unknown
+    errors?: unknown
+  }
+  for (const value of [body.message, body.title, body.detail]) {
+    if (typeof value === 'string' && value.trim()) return value
+  }
+  return body.errors === undefined ? undefined : JSON.stringify(body.errors)
+}
 
 onMounted(async () => {
   await loadUser()
@@ -60,8 +74,10 @@ onMounted(async () => {
   }
 })
 
-const confirmOrder = () => {
+const confirmOrder = async () => {
   formError.value = ''
+
+  if (submitting.value) return
 
   if (!items.value.length) {
     formError.value = 'Tu carrito está vacío. Agrega productos antes de continuar.'
@@ -73,12 +89,69 @@ const confirmOrder = () => {
     return
   }
 
-  if (fulfillment.value === 'delivery' && !deliveryAddress.value.trim()) {
-    formError.value = 'Ingresa la dirección para entregar tu pedido.'
+  const branchId = selectedBranchId.value
+  if (typeof branchId !== 'number' || !Number.isInteger(branchId) || branchId <= 0) {
+    formError.value = 'Selecciona una sucursal válida antes de confirmar tu pedido.'
     return
   }
 
-  confirmed.value = true
+  submitting.value = true
+  try {
+    await loadUser()
+
+    if (authState.value.status !== 'authenticated') {
+      formError.value = 'Inicia sesión con una cuenta de cliente antes de enviar tu pedido.'
+      return
+    }
+
+    if (authState.value.user.role !== 'Cliente') {
+      formError.value = 'Solo una cuenta de cliente puede enviar pedidos desde el menú.'
+      return
+    }
+
+    await createOrder(branchId, {
+      products: items.value
+        .filter(({ item }) => item.kind === 'product')
+        .map(({ item, quantity }) => ({ productId: item.catalogId, quantity })),
+      dishes: items.value
+        .filter(({ item }) => item.kind === 'dish')
+        .map(({ item, quantity }) => ({ dishId: item.catalogId, quantity })),
+      combos: items.value
+        .filter(({ item }) => item.kind === 'combo')
+        .map(({ item, quantity }) => ({ comboId: item.catalogId, quantity })),
+      cardPayment: null,
+      customerId: null,
+      pointsToSpend: null,
+      amountPaid: null,
+    })
+    confirmed.value = true
+  } catch (error) {
+    const axiosError = isAxiosError(error) ? error : null
+    const responseData = axiosError?.response?.data
+    console.error('No se pudo registrar el pedido:', axiosError
+      ? {
+          status: axiosError.response?.status ?? null,
+          url: axiosError.config?.url ?? null,
+          responseBody: responseData ?? null,
+          error: axiosError.message,
+        }
+      : error)
+
+    if (axiosError?.response?.status === 401) {
+      formError.value = 'Tu sesión expiró. Inicia sesión nuevamente antes de enviar el pedido.'
+    } else if (axiosError?.response?.status === 403) {
+      formError.value = 'El servidor no permite que esta cuenta registre pedidos.'
+    } else if (axiosError?.response?.status === 400) {
+      const serverMessage = getServerErrorMessage(responseData)
+      formError.value = serverMessage
+        ? `El servidor rechazó el pedido: ${serverMessage}`
+        : 'El servidor rechazó el pedido (400). Consulta el cuerpo de respuesta en la consola.'
+    } else {
+      formError.value = 'No se pudo registrar tu pedido. Revisa tu conexión e inténtalo de nuevo.'
+    }
+  } finally {
+    submitting.value = false
+  }
 }
 
 const finishOrder = () => {
@@ -100,12 +173,9 @@ const finishOrder = () => {
         </div>
         <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary-700">Pedido confirmado</p>
         <h1 class="mt-2 text-3xl font-bold text-secondary-900">¡Gracias, {{ customerName }}!</h1>
-        <p class="mt-3 text-sm leading-relaxed text-secondary-600">
-          Esta es una confirmación de demostración. Tu método de pago seleccionado es
-          {{ paymentMethod === 'cash' ? 'efectivo' : paymentMethod === 'card' ? 'tarjeta al recibir' : 'transferencia' }}.
-        </p>
+        <p class="mt-3 text-sm leading-relaxed text-secondary-600">Tu pedido fue registrado correctamente.</p>
         <p v-if="branchName" class="mt-2 text-sm text-secondary-600">
-          {{ fulfillment === 'pickup' ? 'Recoger en' : 'Sucursal' }}: {{ branchName }}
+          Recoger en: {{ branchName }}
         </p>
         <button type="button" class="mt-8 w-full rounded-xl bg-primary-600 px-6 py-3.5 font-bold text-white hover:bg-primary-700" @click="finishOrder">
           Volver al menú
@@ -116,7 +186,7 @@ const finishOrder = () => {
         <div class="mb-7">
           <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary-700">Último paso</p>
           <h1 class="mt-1 text-3xl font-bold tracking-tight text-secondary-900 sm:text-4xl">Confirma tu pedido</h1>
-          <p class="mt-2 text-sm text-secondary-600">Revisa tus artículos y dinos cómo prefieres pagar.</p>
+          <p class="mt-2 text-sm text-secondary-600">Revisa tus artículos y tus datos para enviar el pedido.</p>
         </div>
 
         <div v-if="branchLoadError" class="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
@@ -145,51 +215,31 @@ const finishOrder = () => {
             </section>
 
             <section class="rounded-2xl border border-neutral-200 bg-neutral-50 p-5 sm:p-6">
-              <h2 class="text-lg font-bold text-secondary-900">¿Cómo quieres recibirlo?</h2>
-              <div class="mt-4 grid gap-3 sm:grid-cols-2">
-                <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-4" :class="fulfillment === 'pickup' ? 'border-primary-500 bg-primary-50' : 'border-neutral-200'">
-                  <input v-model="fulfillment" type="radio" value="pickup" class="mt-1 accent-primary-600" />
+              <h2 class="text-lg font-bold text-secondary-900">Método de entrega</h2>
+              <div class="mt-4">
+                <div class="rounded-xl border border-primary-500 bg-primary-50 p-4">
                   <span><span class="block text-sm font-semibold">Recoger en sucursal</span><span class="mt-1 block text-xs text-secondary-500">{{ loadingBranches ? 'Cargando sucursal...' : branchName || 'Selecciona una sucursal desde el menú' }}</span></span>
-                </label>
-                <label class="flex cursor-pointer items-start gap-3 rounded-xl border p-4" :class="fulfillment === 'delivery' ? 'border-primary-500 bg-primary-50' : 'border-neutral-200'">
-                  <input v-model="fulfillment" type="radio" value="delivery" class="mt-1 accent-primary-600" />
-                  <span><span class="block text-sm font-semibold">Envío a domicilio</span><span class="mt-1 block text-xs text-secondary-500">Sujeto a disponibilidad</span></span>
-                </label>
+                </div>
               </div>
-              <label v-if="fulfillment === 'delivery'" class="mt-4 block space-y-2 text-sm font-semibold">
-                Dirección de entrega
-                <textarea v-model="deliveryAddress" rows="3" class="field-control field-control-ok px-3 py-2" autocomplete="street-address" required></textarea>
-              </label>
             </section>
 
             <section class="rounded-2xl border border-neutral-200 bg-neutral-50 p-5 sm:p-6">
               <h2 class="text-lg font-bold text-secondary-900">Método de pago</h2>
-              <div class="mt-4 space-y-3">
+              <div class="mt-4">
                 <label class="flex cursor-pointer items-center gap-3 rounded-xl border p-4" :class="paymentMethod === 'cash' ? 'border-primary-500 bg-primary-50' : 'border-neutral-200'">
                   <input v-model="paymentMethod" type="radio" value="cash" class="accent-primary-600" />
                   <Wallet :size="19" class="text-primary-700" />
-                  <span class="text-sm font-semibold">Efectivo al recibir</span>
-                </label>
-                <label class="flex cursor-pointer items-center gap-3 rounded-xl border p-4" :class="paymentMethod === 'card' ? 'border-primary-500 bg-primary-50' : 'border-neutral-200'">
-                  <input v-model="paymentMethod" type="radio" value="card" class="accent-primary-600" />
-                  <CreditCard :size="19" class="text-primary-700" />
-                  <span class="text-sm font-semibold">Tarjeta al recibir</span>
-                </label>
-                <label class="flex cursor-pointer items-center gap-3 rounded-xl border p-4" :class="paymentMethod === 'transfer' ? 'border-primary-500 bg-primary-50' : 'border-neutral-200'">
-                  <input v-model="paymentMethod" type="radio" value="transfer" class="accent-primary-600" />
-                  <MapPin :size="19" class="text-primary-700" />
-                  <span class="text-sm font-semibold">Transferencia bancaria</span>
+                  <span class="text-sm font-semibold">Pagar en efectivo en sucursal</span>
                 </label>
               </div>
-              <p class="mt-3 text-xs text-secondary-500">Maqueta: no se procesará ningún cobro ni transferencia.</p>
             </section>
 
             <p v-if="formError" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
               {{ formError }}
             </p>
 
-            <button type="submit" :disabled="!totalItems" class="w-full rounded-xl bg-primary-600 px-6 py-3.5 font-bold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
-              Confirmar pedido · ${{ totalPrice.toFixed(2) }} MXN
+            <button type="submit" :disabled="!totalItems || submitting" class="w-full rounded-xl bg-primary-600 px-6 py-3.5 font-bold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
+              {{ submitting ? 'Registrando pedido...' : `Confirmar pedido · $${totalPrice.toFixed(2)} MXN` }}
             </button>
           </form>
 

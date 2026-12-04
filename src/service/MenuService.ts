@@ -1,15 +1,38 @@
 import { api } from '@/lib/api-client'
-import type { Combo } from '@/types/catalogs/CombosDtos'
-import type { Dish } from '@/types/catalogs/DishesDtos'
-import type { Product } from '@/types/catalogs/ProductsDtos'
 
 type MenuResponse<T> = T[] | { items: T[] }
 
 const getItems = <T>(data: MenuResponse<T>): T[] => Array.isArray(data) ? data : data.items
 
-export interface MenuProduct extends Product {
-  name?: string
-  description: string
+export interface MenuComboLine {
+  id: number
+  name: string
+  quantity: number
+  isAvailable: boolean
+}
+
+export interface MenuCombo {
+  id: number
+  name: string
+  price: number
+  imageUrl: string | null
+  dishes: MenuComboLine[]
+  products: MenuComboLine[]
+}
+
+export interface MenuDish {
+  id: number
+  name: string
+  price: number
+  imageUrl: string | null
+}
+
+export interface MenuProduct {
+  id: number
+  name: string
+  price: number
+  imageUrl: string | null
+  description?: string
 }
 
 const requireBranchId = (branchId: number): number => {
@@ -20,15 +43,15 @@ const requireBranchId = (branchId: number): number => {
   return branchId
 }
 
-export async function getMenuCombos(branchId: number): Promise<Combo[]> {
-  const response = await api.get<MenuResponse<Combo>>(
+export async function getMenuCombos(branchId: number): Promise<MenuCombo[]> {
+  const response = await api.get<MenuResponse<MenuCombo>>(
     `/branches/${requireBranchId(branchId)}/menu/combos`,
   )
   return getItems(response.data)
 }
 
-export async function getMenuDishes(branchId: number): Promise<Dish[]> {
-  const response = await api.get<MenuResponse<Dish>>(
+export async function getMenuDishes(branchId: number): Promise<MenuDish[]> {
+  const response = await api.get<MenuResponse<MenuDish>>(
     `/branches/${requireBranchId(branchId)}/menu/dishes`,
   )
   return getItems(response.data)

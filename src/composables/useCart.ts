@@ -2,11 +2,13 @@ import { computed, readonly, ref } from 'vue'
 
 export interface CartItem {
   id: string
+  catalogId: number
+  kind: 'combo' | 'dish' | 'product'
   name: string
-  description: string
+  description?: string
   price: number
   tag: string
-  color: string
+  imageUrl: string | null
 }
 
 interface CartEntry {

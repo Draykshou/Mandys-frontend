@@ -2,16 +2,21 @@
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { isAxiosError } from 'axios'
-import { ChefHat, Search, ShoppingBag, ShoppingCart, Utensils, Plus, Minus, LogIn, LogOut, X, Trash2, UserRound, History, Settings } from 'lucide-vue-next'
+import { ChevronLeft, ChevronRight, Search, ShoppingCart, Plus, Minus, LogIn, LogOut, X, Trash2, UserRound, History, Settings } from 'lucide-vue-next'
 import { animate } from 'animejs'
 import useAuth from '@/composables/useAuth'
 import useActiveBranch from '@/composables/useActiveBranch'
 import useCart, { type CartItem } from '@/composables/useCart'
 import { useToast } from '@/composables/useToast'
 import AppToast from '@/components/AppToast.vue'
-import { getMenuCombos, getMenuDishes, getMenuProducts, type MenuProduct } from '@/service/MenuService'
-import type { Combo } from '@/types/catalogs/CombosDtos'
-import type { Dish } from '@/types/catalogs/DishesDtos'
+import {
+  getMenuCombos,
+  getMenuDishes,
+  getMenuProducts,
+  type MenuCombo,
+  type MenuDish,
+  type MenuProduct,
+} from '@/service/MenuService'
 
 definePage({
   meta: { public: true },
@@ -25,7 +30,6 @@ const loadError = ref('')
 const hasActiveBranch = computed(
   () => Number.isInteger(selectedBranchId.value) && (selectedBranchId.value ?? 0) > 0,
 )
-const colors = ['bg-primary-50', 'bg-tertiary-50', 'bg-secondary-50']
 const { state: authState, logout } = useAuth()
 const {
   branches,
@@ -50,6 +54,24 @@ const cartOverlay = ref<HTMLDivElement | null>(null)
 const cartDrawer = ref<HTMLElement | null>(null)
 const { state: toast, mostrar: mostrarToast, cerrar: cerrarToast } = useToast()
 const accountMenuOpen = ref(false)
+const comboCarousel = ref<HTMLDivElement | null>(null)
+const dishCarousel = ref<HTMLDivElement | null>(null)
+const productCarousel = ref<HTMLDivElement | null>(null)
+
+const scrollCarousel = (carousel: HTMLDivElement | null, direction: -1 | 1) => {
+  if (!carousel) return
+
+  const firstCard = carousel.firstElementChild
+  const cardWidth = firstCard instanceof HTMLElement
+    ? firstCard.getBoundingClientRect().width
+    : carousel.clientWidth * 0.8
+  const gap = Number.parseFloat(window.getComputedStyle(carousel).columnGap) || 0
+
+  carousel.scrollBy({
+    left: direction * (cardWidth + gap),
+    behavior: 'smooth',
+  })
+}
 
 const logRequestError = (message: string, error: unknown) => {
   if (isAxiosError(error)) {
@@ -67,31 +89,48 @@ const logRequestError = (message: string, error: unknown) => {
   console.error(message, error)
 }
 
-const toComboItem = (combo: Combo, index: number): CartItem => ({
+const firstImageUrl = (imageUrls: Array<string | null | undefined>): string | null =>
+  imageUrls.find((imageUrl): imageUrl is string => Boolean(imageUrl)) ?? null
+
+const toComboItem = (
+  combo: MenuCombo,
+  dishesById: Map<number, MenuDish>,
+  productsById: Map<number, MenuProduct>,
+): CartItem => ({
   id: `combo-${combo.id}`,
+  catalogId: combo.id,
+  kind: 'combo',
   name: combo.name,
-  description: 'Una combinación preparada para disfrutar más por menos.',
+  description: [
+    ...combo.dishes.map(({ name, quantity }) => `${quantity} ${name}`),
+    ...combo.products.map(({ name, quantity }) => `${quantity} ${name}`),
+  ].join(' · '),
   price: combo.price,
   tag: 'Combo',
-  color: colors[index % colors.length],
+  imageUrl: combo.imageUrl
+    ?? firstImageUrl(combo.dishes.map(({ id }) => dishesById.get(id)?.imageUrl))
+    ?? firstImageUrl(combo.products.map(({ id }) => productsById.get(id)?.imageUrl)),
 })
 
-const toDishItem = (dish: Dish, index: number): CartItem => ({
+const toDishItem = (dish: MenuDish): CartItem => ({
   id: `dish-${dish.id}`,
+  catalogId: dish.id,
+  kind: 'dish',
   name: dish.name,
-  description: 'Platillo preparado al momento con ingredientes frescos.',
   price: dish.price,
   tag: 'Platillo',
-  color: colors[index % colors.length],
+  imageUrl: dish.imageUrl,
 })
 
-const toProductItem = (product: MenuProduct, index: number): CartItem => ({
+const toProductItem = (product: MenuProduct): CartItem => ({
   id: `product-${product.id}`,
-  name: product.name || product.description,
+  catalogId: product.id,
+  kind: 'product',
+  name: product.name,
   description: product.description,
-  price: product.salePrice,
+  price: product.price,
   tag: 'Producto',
-  color: colors[index % colors.length],
+  imageUrl: product.imageUrl,
 })
 
 const loadMenu = async () => {
@@ -111,7 +150,9 @@ const loadMenu = async () => {
       getMenuDishes(branchId),
       getMenuProducts(branchId),
     ])
-    combos.value = comboItems.map(toComboItem)
+    const dishesById = new Map(dishItems.map((dish) => [dish.id, dish]))
+    const productsById = new Map(productItems.map((product) => [product.id, product]))
+    combos.value = comboItems.map((combo) => toComboItem(combo, dishesById, productsById))
     dishes.value = dishItems.map(toDishItem)
     products.value = productItems.map(toProductItem)
   } catch (error) {
@@ -158,7 +199,7 @@ const router = useRouter()
 const filteredDishes = computed(() => {
   const term = search.value.toLowerCase().trim()
   return dishes.value.filter((dish) => {
-    return !term || `${dish.name} ${dish.description}`.toLowerCase().includes(term)
+    return !term || `${dish.name} ${dish.description ?? ''}`.toLowerCase().includes(term)
   })
 })
 
@@ -373,17 +414,24 @@ const placeOrder = () => {
             <h1 class="text-3xl font-bold tracking-tight text-secondary-900 sm:text-4xl">Combos</h1>
             <p class="mt-2 text-sm text-secondary-600">Paquetes preparados para disfrutar más por menos.</p>
           </div>
-          <ShoppingBag :size="30" class="hidden text-primary-600 sm:block" />
+          <div v-if="combos.length > 1" class="hidden items-center gap-2 md:flex">
+            <button type="button" class="carousel-control" aria-label="Desplazar combos a la izquierda" @click="scrollCarousel(comboCarousel, -1)">
+              <ChevronLeft :size="17" /> <span>Anterior</span>
+            </button>
+            <button type="button" class="carousel-control" aria-label="Desplazar combos a la derecha" @click="scrollCarousel(comboCarousel, 1)">
+              <span>Siguiente</span> <ChevronRight :size="17" />
+            </button>
+          </div>
         </div>
-        <div v-if="combos.length" class="menu-carousel flex snap-x snap-mandatory gap-5 overflow-x-auto overscroll-x-contain pb-3 touch-pan-x" role="region" aria-label="Carrusel de combos">
-          <article v-for="combo in combos" :key="combo.id" class="w-[85%] shrink-0 snap-start overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 shadow-sm transition hover:-translate-y-1 hover:shadow-lg sm:w-[45%] lg:w-[31%]">
-            <div class="flex h-36 items-center justify-center" :class="combo.color">
-              <img src="@/assets/mandys_icon.png" :alt="combo.name" class="h-24 w-24 object-contain opacity-90" />
+        <div v-if="combos.length" ref="comboCarousel" class="menu-carousel flex snap-x snap-mandatory gap-5 overflow-x-auto overscroll-x-contain pb-3 touch-pan-x" role="region" aria-label="Carrusel de combos">
+          <article v-for="(combo, index) in combos" :key="combo.id" :style="{ animationDelay: `${Math.min(index * 35, 280)}ms` }" class="menu-card w-[85%] shrink-0 snap-start overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 shadow-sm transition duration-300 ease-out hover:-translate-y-1 hover:shadow-lg sm:w-[45%] lg:w-[31%]">
+            <div class="flex h-36 items-center justify-center bg-neutral-100">
+              <img v-if="combo.imageUrl" :src="combo.imageUrl" :alt="combo.name" class="h-full w-full object-cover" loading="lazy" />
             </div>
             <div class="p-5">
               <span class="rounded-full bg-primary-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-primary-700">{{ combo.tag }}</span>
               <h2 class="mt-3 text-lg font-bold text-secondary-900">{{ combo.name }}</h2>
-              <p class="mt-1 min-h-10 text-xs leading-relaxed text-secondary-600">{{ combo.description }}</p>
+              <p v-if="combo.description" class="mt-1 min-h-10 text-xs leading-relaxed text-secondary-600">{{ combo.description }}</p>
               <div class="mt-5 flex items-center justify-between">
                 <strong class="text-xl text-primary-700">${{ combo.price }} <small class="text-xs font-medium">MXN</small></strong>
                 <button type="button" class="rounded-xl bg-primary-600 p-2.5 text-white hover:bg-primary-700" :aria-label="`Agregar ${combo.name}`" @click="addToCart(combo.id)"><Plus :size="19" /></button>
@@ -399,17 +447,24 @@ const placeOrder = () => {
             <p class="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-primary-600">Sabor hecho en casa</p>
             <h2 class="text-3xl font-bold tracking-tight text-secondary-900">Platillos</h2>
           </div>
-          <Utensils :size="30" class="hidden text-primary-600 sm:block" />
+          <div v-if="filteredDishes.length > 1" class="hidden items-center gap-2 md:flex">
+            <button type="button" class="carousel-control" aria-label="Desplazar platillos a la izquierda" @click="scrollCarousel(dishCarousel, -1)">
+              <ChevronLeft :size="17" /> <span>Anterior</span>
+            </button>
+            <button type="button" class="carousel-control" aria-label="Desplazar platillos a la derecha" @click="scrollCarousel(dishCarousel, 1)">
+              <span>Siguiente</span> <ChevronRight :size="17" />
+            </button>
+          </div>
         </div>
-        <div v-if="filteredDishes.length" class="menu-carousel flex snap-x snap-mandatory gap-5 overflow-x-auto overscroll-x-contain pb-3 touch-pan-x" role="region" aria-label="Carrusel de platillos">
-          <article v-for="dish in filteredDishes" :key="dish.id" class="w-[85%] shrink-0 snap-start overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 shadow-sm sm:w-[45%] lg:w-[23%]">
-            <div class="flex h-32 items-center justify-center" :class="dish.color">
-              <ChefHat :size="52" class="text-primary-600/70" />
+        <div v-if="filteredDishes.length" ref="dishCarousel" class="menu-carousel flex snap-x snap-mandatory gap-5 overflow-x-auto overscroll-x-contain pb-3 touch-pan-x" role="region" aria-label="Carrusel de platillos">
+          <article v-for="(dish, index) in filteredDishes" :key="dish.id" :style="{ animationDelay: `${Math.min(index * 35, 280)}ms` }" class="menu-card w-[85%] shrink-0 snap-start overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 shadow-sm transition duration-300 ease-out hover:-translate-y-1 hover:shadow-lg sm:w-[45%] lg:w-[23%]">
+            <div class="flex h-32 items-center justify-center bg-neutral-100">
+              <img v-if="dish.imageUrl" :src="dish.imageUrl" :alt="dish.name" class="h-full w-full object-cover" loading="lazy" />
             </div>
             <div class="p-4">
               <span class="text-[10px] font-bold uppercase tracking-wide text-primary-600">{{ dish.tag }}</span>
               <h3 class="mt-2 font-bold text-secondary-900">{{ dish.name }}</h3>
-              <p class="mt-1 min-h-10 text-xs leading-relaxed text-secondary-600">{{ dish.description }}</p>
+              <p v-if="dish.description" class="mt-1 min-h-10 text-xs leading-relaxed text-secondary-600">{{ dish.description }}</p>
               <div class="mt-4 flex items-center justify-between">
                 <strong class="text-lg text-primary-700">${{ dish.price }} <small class="text-[10px] font-medium">MXN</small></strong>
                 <button type="button" class="rounded-xl bg-primary-600 p-2 text-white hover:bg-primary-700" :aria-label="`Agregar ${dish.name}`" @click="addToCart(dish.id)"><Plus :size="17" /></button>
@@ -431,17 +486,24 @@ const placeOrder = () => {
             <p class="mb-1 text-xs font-bold uppercase tracking-[0.18em] text-primary-600">Para complementar</p>
             <h2 class="text-3xl font-bold tracking-tight text-secondary-900">Productos</h2>
           </div>
-          <ShoppingBag :size="30" class="hidden text-primary-600 sm:block" />
+          <div v-if="products.length > 1" class="hidden items-center gap-2 md:flex">
+            <button type="button" class="carousel-control" aria-label="Desplazar productos a la izquierda" @click="scrollCarousel(productCarousel, -1)">
+              <ChevronLeft :size="17" /> <span>Anterior</span>
+            </button>
+            <button type="button" class="carousel-control" aria-label="Desplazar productos a la derecha" @click="scrollCarousel(productCarousel, 1)">
+              <span>Siguiente</span> <ChevronRight :size="17" />
+            </button>
+          </div>
         </div>
-        <div class="menu-carousel flex snap-x snap-mandatory gap-5 overflow-x-auto overscroll-x-contain pb-3 touch-pan-x" role="region" aria-label="Carrusel de productos">
-          <article v-for="product in products" :key="product.id" class="w-[85%] shrink-0 snap-start overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 shadow-sm sm:w-[45%] lg:w-[23%]">
-            <div class="flex h-32 items-center justify-center" :class="product.color">
-              <ShoppingBag :size="52" class="text-primary-600/70" />
+        <div ref="productCarousel" class="menu-carousel flex snap-x snap-mandatory gap-5 overflow-x-auto overscroll-x-contain pb-3 touch-pan-x" role="region" aria-label="Carrusel de productos">
+          <article v-for="(product, index) in products" :key="product.id" :style="{ animationDelay: `${Math.min(index * 35, 280)}ms` }" class="menu-card w-[85%] shrink-0 snap-start overflow-hidden rounded-2xl border border-neutral-200 bg-neutral-50 shadow-sm transition duration-300 ease-out hover:-translate-y-1 hover:shadow-lg sm:w-[45%] lg:w-[23%]">
+            <div class="flex h-32 items-center justify-center bg-neutral-100">
+              <img v-if="product.imageUrl" :src="product.imageUrl" :alt="product.name" class="h-full w-full object-cover" loading="lazy" />
             </div>
             <div class="p-4">
               <span class="text-[10px] font-bold uppercase tracking-wide text-primary-600">{{ product.tag }}</span>
               <h3 class="mt-2 font-bold text-secondary-900">{{ product.name }}</h3>
-              <p class="mt-1 min-h-10 text-xs leading-relaxed text-secondary-600">{{ product.description }}</p>
+              <p v-if="product.description" class="mt-1 min-h-10 text-xs leading-relaxed text-secondary-600">{{ product.description }}</p>
               <div class="mt-4 flex items-center justify-between">
                 <strong class="text-lg text-primary-700">${{ product.price }} <small class="text-[10px] font-medium">MXN</small></strong>
                 <button type="button" class="rounded-xl bg-primary-600 p-2 text-white hover:bg-primary-700" :aria-label="`Agregar ${product.name}`" @click="addToCart(product.id)"><Plus :size="17" /></button>
@@ -514,10 +576,65 @@ const placeOrder = () => {
 
 <style scoped>
 .menu-carousel {
+  scroll-behavior: smooth;
   scrollbar-width: none;
 }
 
 .menu-carousel::-webkit-scrollbar {
   display: none;
+}
+
+.menu-card {
+  animation: menu-card-enter 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.carousel-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border: 1px solid #d4d4d4;
+  border-radius: 0.625rem;
+  background: #fafafa;
+  padding: 0.5rem 0.75rem;
+  color: #404040;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.carousel-control:hover {
+  transform: translateY(-1px);
+  border-color: #f27b61;
+  background: #fff3ef;
+  color: #c94d35;
+}
+
+.carousel-control:focus-visible {
+  outline: 2px solid #c94d35;
+  outline-offset: 2px;
+}
+
+@keyframes menu-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-carousel {
+    scroll-behavior: auto;
+  }
+
+  .menu-card,
+  .carousel-control {
+    animation: none;
+    transition: none;
+  }
 }
 </style>
