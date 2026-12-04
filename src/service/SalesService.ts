@@ -1,9 +1,44 @@
 import { api } from '@/lib/api-client'
 import type { CashRegister } from '@/types/CashRegisterDtos'
+import type { CashRegisterReconciliation } from '@/types/CashRegisterReconciliationDtos'
+import type { CashRegisterReconciliationStatus } from '@/types/CashRegisterReconciliationStatusDtos'
 import type { Orders } from '@/types/OrdersDtos'
 
 export async function getCashRegisters(): Promise<CashRegister[]> {
     const response = await api.get<CashRegister[]>('/cash-registers')
+    return response.data
+}
+
+export async function getCashRegisterReconciliationStatus(
+    userId: number,
+    branchId?: number,
+): Promise<CashRegisterReconciliationStatus> {
+    const url = branchId === undefined
+        ? `/cash-registers/${userId}/reconciliation/status`
+        : `/branches/${branchId}/cash-registers/${userId}/reconciliation/status`
+    const response = await api.get<CashRegisterReconciliationStatus>(url)
+    return response.data
+}
+
+export async function getCashRegisterOrders(
+    userId: number,
+    page = 1,
+    pageSize = 20,
+    status = '',
+    orderBy = '',
+    branchId?: number,
+): Promise<Orders> {
+    const url = branchId === undefined
+        ? `/cash-registers/${userId}/orders`
+        : `/branches/${branchId}/cash-registers/${userId}/orders`
+    const response = await api.get<Orders>(url, {
+        params: {
+            page,
+            pageSize,
+            status: status || undefined,
+            orderBy: orderBy || undefined,
+        },
+    })
     return response.data
 }
 
@@ -50,38 +85,27 @@ export async function getSalesByBranch(
     return response.data
 }
 
-export async function getCashRegisterSalesTotal(
-    cashRegisterId: number,
+export async function postCashRegisterReconciliation(
+    userId: number,
+    countedAmount: number,
     branchId?: number,
-): Promise<number> {
-    const pageSize = 20
-    const getPage = (page: number) => branchId === undefined
-        ? getSalesByBranch(page, pageSize, '', '', 'Ready', cashRegisterId)
-        : getSales(branchId, page, pageSize, '', '', 'Ready', cashRegisterId)
-
-    const firstPage = await getPage(1)
-    if (firstPage.items.some(order => order.createdByUserId !== cashRegisterId)) {
-        throw new Error('El endpoint de órdenes aún no filtra por createdByUserId. No se puede calcular el corte de esta caja de forma segura.')
-    }
-    const allOrders = [...firstPage.items]
-
-    for (let page = 2; page <= firstPage.totalPages; page++) {
-        const result = await getPage(page)
-        if (result.items.some(order => order.createdByUserId !== cashRegisterId)) {
-            throw new Error('El endpoint de órdenes aún no filtra por createdByUserId. No se puede calcular el corte de esta caja de forma segura.')
-        }
-        allOrders.push(...result.items)
-    }
-
-    return allOrders.reduce((total, order) => total + order.totalAmount, 0)
-}
-
-export async function postCashRegisterReconciliation(userId: number, reconciliation: number) {
-    const response = await api.post(`/cash-registers/${userId}/reconciliation`, reconciliation)
+): Promise<CashRegisterReconciliation> {
+    const url = branchId === undefined
+        ? `/cash-registers/${userId}/reconciliation`
+        : `/branches/${branchId}/cash-registers/${userId}/reconciliation`
+    const response = await api.post<CashRegisterReconciliation>(url, { countedAmount })
     return response.data
 }
 
-export async function putReasonDiscrepancy(userId: number, reconciliationId: number, reason: string) {
-    const response = await api.put(`/cash-registers/${userId}/reconciliations/${reconciliationId}/reason`, reason)
+export async function putReasonDiscrepancy(
+    userId: number,
+    reconciliationId: number,
+    reason: string,
+    branchId?: number,
+): Promise<CashRegisterReconciliation> {
+    const url = branchId === undefined
+        ? `/cash-registers/${userId}/reconciliations/${reconciliationId}/reason`
+        : `/branches/${branchId}/cash-registers/${userId}/reconciliations/${reconciliationId}/reason`
+    const response = await api.put<CashRegisterReconciliation>(url, { reason })
     return response.data
 }

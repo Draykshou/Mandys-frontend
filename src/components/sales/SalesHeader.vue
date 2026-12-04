@@ -10,9 +10,10 @@ const props = withDefaults(
     selectedBranchId: number | undefined
     selectedBranchName?: string
     cashRegisters?: CashRegister[]
-    selectedCashRegisterId?: number
+    selectedCashRegisterId?: number | 'all'
     cashCutDisabled?: boolean
     showCashCut?: boolean
+    cashRegisterSelectorDisabled?: boolean
   }>(),
   {
     rolUsuario: '',
@@ -22,13 +23,14 @@ const props = withDefaults(
     selectedCashRegisterId: undefined,
     cashCutDisabled: false,
     showCashCut: true,
+    cashRegisterSelectorDisabled: false,
   },
 )
 
 const emit = defineEmits<{
   cashCut: []
   'update:selectedBranchId': [value: number]
-  'update:selectedCashRegisterId': [value: number]
+  'update:selectedCashRegisterId': [value: number | 'all']
 }>()
 </script>
 
@@ -61,9 +63,18 @@ const emit = defineEmits<{
         <select
           id="cash-register"
           :value="props.selectedCashRegisterId"
+          :disabled="props.cashRegisterSelectorDisabled"
           class="rounded-xl bg-neutral-100 p-2"
-          @change="emit('update:selectedCashRegisterId', Number(($event.target as HTMLSelectElement).value))"
+          @change="
+            emit(
+              'update:selectedCashRegisterId',
+              ($event.target as HTMLSelectElement).value === 'all'
+                ? 'all'
+                : Number(($event.target as HTMLSelectElement).value),
+            )
+          "
         >
+          <option value="all">Todas</option>
           <option v-for="register in props.cashRegisters" :key="register.id" :value="register.id">
             {{ register.fullName }}
           </option>
