@@ -1,11 +1,12 @@
 import { api } from "@/lib/api-client"
-import type { CreateBranch, Branch, Branches, UpdateBranch } from "@/types/BranchesDtos"
+import type { CreateBranch, Branch, Branches, UpdateBranch } from "@/types/catalogs/BranchesDtos"
 
 export async function getBranches(
     page = 1,
     pageSize = 20,
     search = '',
-    orderBy = ''
+    orderBy = '',
+    warehouseOnly: null | boolean = null
 ) {
     const response = await api.get<Branches>('/branches', {
         params: {
@@ -13,6 +14,7 @@ export async function getBranches(
             pageSize,
             search: search || undefined,
             orderBy,
+            warehouseOnly,
         }
     })
     return response.data

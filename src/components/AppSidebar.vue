@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, ref } from 'vue'
 import {
   Archive,
+  ChefHat,
   ChevronLeft,
   ChevronRight,
   House,
@@ -44,7 +45,7 @@ const menuItems = computed(() => [
     label: 'Inicio',
     icon: House,
     path: '/catalogs/home',
-    roles: ['Administrador', 'Gerente de Operaciones', 'Gerente Sucursal', 'Encargado de Almacen Central', 'Encargado de Almacen', 'Cliente'],
+    roles: ['Administrador', 'Gerente de Operaciones', 'Gerente Sucursal', 'Encargado de Almacen Central', 'Encargado de Almacen', 'Jefe Cocina', 'Cliente'],
   },
   {
     key: 'products',
@@ -87,6 +88,13 @@ const menuItems = computed(() => [
     icon: Users,
     path: '/catalogs/customers',
     roles: ['Administrador', 'Gerente de Operaciones', 'Gerente Sucursal'],
+  },
+  {
+    key: 'kitchen',
+    label: 'Cocina',
+    icon: ChefHat,
+    path: '/catalogs/kitchen',
+    roles: ['Administrador', 'Jefe Cocina'],
   },
 ])
 
