@@ -18,6 +18,7 @@ const props = withDefaults(
     size?: ModalSize
     /** Bloquea el cierre y el botón de guardar mientras la petición corre. */
     loading?: boolean
+    hideCloseButton?: boolean
     error?: string
     success?: string
     submitText?: string
@@ -26,6 +27,7 @@ const props = withDefaults(
   {
     size: 'md',
     loading: false,
+    hideCloseButton: false,
     error: '',
     success: '',
     submitText: 'Guardar',
@@ -99,6 +101,7 @@ onUnmounted(() => {
             </div>
 
             <button
+              v-if="!hideCloseButton"
               type="button"
               :disabled="loading"
               class="rounded-xl p-2 text-neutral-400 transition-all hover:bg-neutral-100 hover:text-secondary-700 disabled:opacity-40"

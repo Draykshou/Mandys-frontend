@@ -7,14 +7,14 @@ import { getBranches } from '@/service/BranchesService';
 import { getSalesByBranch, getSales } from '@/service/SalesService';
 import type { Branch } from '@/types/BranchesDtos';
 import type { Orders } from '@/types/OrdersDtos';
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import SalesHeader from '@/components/sales/SalesHeader.vue';
 import CatalogFilter from '@/components/CatalogFilter.vue';
 import CatalogTable from '@/components/CatalogTable.vue'
 import type { CatalogColumn, CatalogRow } from '@/types/CatalogColumns/catalog'
 import AppToast from '@/components/AppToast.vue'
 import CashCutModal from '@/components/sales/CashCutModal.vue'
-import { postCashRegisterReconciliation } from '@/service/SalesService'
+import { sendCashDiscrepancyEmail, type CashDiscrepancyEmail } from '@/service/DiscrepancyEmailService'
 import { mensajeDeError } from '@/utils/apiError'
 
 definePage({
@@ -62,25 +62,43 @@ const getSalesFilter = () => {
 const { state: auth} = useAuth()
 const rolUsuario = computed(() => auth.value.user?.role || '')
 const cashCutModalOpen = ref(false)
-const cashCutSubmitting = ref(false)
+const emailSending = ref(false)
+const totalFicticioCorteCaja = 1250.5
+const totalTeoricoRealCorteCaja = ref<number | null>(null)
+const modoPruebaCorreo = true
 
-const registrarCorteCaja = async (totalContado: number) => {
-  const userId = Number(auth.value.user?.id)
-  if (!Number.isSafeInteger(userId) || userId <= 0) {
-    mostrarToast('No se pudo identificar al usuario para registrar el corte.', 'error')
+const confirmarCorteCaja = () => {
+  cashCutModalOpen.value = false
+  mostrarToast('Corte realizado.', 'exito')
+}
+
+const confirmarReporteDescuadre = async (report: CashDiscrepancyEmail) => {
+  const totalTeorico = modoPruebaCorreo
+    ? report.theoreticalAmount
+    : totalTeoricoRealCorteCaja.value
+  if (totalTeorico === null) {
+    cashCutModalOpen.value = false
+    mostrarToast('Reporte simulado. No se envió correo: falta conectar el total teórico real.', 'error')
     return
   }
 
-  cashCutSubmitting.value = true
+  emailSending.value = true
   try {
-    await postCashRegisterReconciliation(userId, totalContado)
+    await sendCashDiscrepancyEmail({
+      ...report,
+      theoreticalAmount: totalTeorico,
+      isTest: modoPruebaCorreo,
+    })
     cashCutModalOpen.value = false
-    mostrarToast('Corte de caja registrado correctamente.', 'exito')
+    mostrarToast('Reporte de descuadre enviado.', 'error')
   } catch (error) {
-    console.error('No se pudo registrar el corte de caja:', error)
-    mostrarToast(mensajeDeError(error, 'No se pudo registrar el corte de caja.'), 'error')
+    console.error('No se pudo enviar el reporte de descuadre:', error)
+    const message = error instanceof Error
+      ? error.message
+      : mensajeDeError(error, 'No se pudo enviar el reporte de descuadre.')
+    mostrarToast(message, 'error')
   } finally {
-    cashCutSubmitting.value = false
+    emailSending.value = false
   }
 }
 
@@ -136,6 +154,10 @@ const loadBranches = async () => {
   }
 };
 
+onMounted(() => {
+  void loadBranches()
+})
+
 const loadSales = async (p = 1) => {
   try {
     const { orderBy, status } = getSalesFilter();
@@ -175,9 +197,14 @@ const loadSales = async (p = 1) => {
 
             <CashCutModal
               :open="cashCutModalOpen"
-              :loading="cashCutSubmitting"
+              :comparison-amount="totalFicticioCorteCaja"
+              :branch-name="selectedBranchName"
+              :sending="emailSending"
+              :email-enabled="modoPruebaCorreo || totalTeoricoRealCorteCaja !== null"
+              :email-test-mode="modoPruebaCorreo"
               @close="cashCutModalOpen = false"
-              @confirm="registrarCorteCaja"
+              @cut-confirmed="confirmarCorteCaja"
+              @discrepancy-reported="confirmarReporteDescuadre"
             />
 
           <CatalogFilter
