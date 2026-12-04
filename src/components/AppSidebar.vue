@@ -11,6 +11,7 @@ import {
   Users,
   Warehouse,
   Salad,
+  BadgeDollarSign,
 } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import useAuth from '@/composables/useAuth'
@@ -86,6 +87,13 @@ const menuItems = computed(() => [
     label: 'Clientes',
     icon: Users,
     path: '/catalogs/customers',
+    roles: ['Administrador', 'Gerente de Operaciones', 'Gerente Sucursal'],
+  },
+  {
+    key: 'sales',
+    label: 'Ventas',
+    icon: BadgeDollarSign,
+    path: '/catalogs/sales',
     roles: ['Administrador', 'Gerente de Operaciones', 'Gerente Sucursal'],
   },
 ])
