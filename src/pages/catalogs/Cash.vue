@@ -12,12 +12,11 @@ import { useToast } from '@/composables/useToast'
 // Servicios y tipos
 import useAuth from '@/composables/useAuth'
 import { getMenuProducts, getMenuDishes, getMenuCombos } from '@/service/MenuService';
-import { getCustomers, getCustomerByEmail } from '@/service/CustomersService';
+import { getCustomerByEmail } from '@/service/CustomersService';
 import { createOrderCash } from '@/service/OrderCashService';
 import type { MenuItem } from '@/types/Menu';
 import type { OrderRequest } from '@/types/Orders';
 import type { Customer } from '@/types/catalogs/CustomersDtos';
-import type { EmployeeDiscount } from '@/types/EmployeeDiscount';
 import axios from 'axios';
 import { getEmployeeDiscountCode } from '@/service/EmployeesService';
 
@@ -32,8 +31,6 @@ const subtitulo = ref('Consulta el menu del restaurante')
 const { state: toast, mostrar: mostrarToast, cerrar: cerrarToast } = useToast()
 
 const { state: sesion } = useAuth()
-const rolUsuario = computed(() => sesion.value.user?.role ?? '')
-
 
 // ------------------------------ Tabla Menu -------------------------------------------
 
@@ -219,29 +216,10 @@ const validarDescuento = async () => {
   }
 }
 
-const activarDescuentoCliente = () => {
-  if (!cliente.value) return
-
-  tipoDescuentoActivo.value = 'cliente'
-}
-
-const cancelarDescuento = () => {
-  tipoDescuentoActivo.value = null
-  cliente.value = null
-  descuentoEmpleado.value = null
-  sePuedeAplicarDescuento.value = false
-  mostrarResultadoBusquedaUsuario.value = false
-  inputDescuento.value = ''
-}
-
 const cambiarUsoPuntos = () => {
   if (!cliente.value) return
 
   usarPuntosCliente.value = !usarPuntosCliente.value
-
-  tipoDescuentoActivo.value = usarPuntosCliente.value
-    ? 'cliente'
-    : null
 }
 
 const importeOrden = computed(() =>
@@ -250,10 +228,12 @@ const importeOrden = computed(() =>
 
 // Descuento aplicable según los puntos del cliente
 const descuentoOrden = computed(() => {
-  if (tipoDescuentoActivo.value === 'cliente' && usarPuntosCliente.value) {
-    return Math.min(importeOrden.value, cliente.value?.points ?? 0)
+  // Descuento por puntos del cliente
+  if (cliente.value && usarPuntosCliente.value) {
+    return Math.min(importeOrden.value, cliente.value.points ?? 0)
   }
 
+  // Descuento de empleado
   if (tipoDescuentoActivo.value === 'empleado') {
     const porcentaje = descuentoEmpleado.value?.discountPercentage ?? 0
     return Number((importeOrden.value * (porcentaje / 100)).toFixed(2))
@@ -294,11 +274,9 @@ const confirmarVenta = async () => {
         quantity: item.quantity
       })),
 
-    customerId: tipoDescuentoActivo.value === 'cliente'
-      ? cliente.value?.id ?? null
-      : null,
+    customerId: cliente.value?.id ?? null,
 
-    pointsToSpend: tipoDescuentoActivo.value === 'cliente'
+    pointsToSpend: usarPuntosCliente.value
       ? descuentoOrden.value
       : null,
 
@@ -621,8 +599,7 @@ onMounted(async () => {
                 <div class="flex flex-col pt-4 text-center justify-center items-center gap-2">
                   <h3 class="font-bold">Total de la orden</h3>
                   <p>Total de la orden: <span class="text-primary-600">{{ '$ ' + importeOrden.toFixed(2) }}</span></p>
-                  <p>Descuento: <span class="text-primary-600">{{ tipoDescuentoActivo !== null ? '-$ ' +
-                    descuentoOrden.toFixed(2) : 'Sin descuento' }}</span></p>
+                  <p>Descuento: <span class="text-primary-600">{{ tipoDescuentoActivo !== null ? '-$ ' + descuentoOrden.toFixed(2) : 'Sin descuento' }}</span></p>
                   <p>Importe total: <span class="text-primary-600">{{ '$ ' + importeTotal }}</span></p>
                   <input id="cantidadPagada" v-model.number="cantidadPagada" type="number" min="0" step="0.01"
                     placeholder="0.00"

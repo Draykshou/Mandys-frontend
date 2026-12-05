@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { X, Banknote, Clock, CircleCheck, Tag, CircleX, Search } from 'lucide-vue-next'
+import { X, Banknote, Clock, CircleCheck, Tag, CircleX } from 'lucide-vue-next'
 import axios from 'axios'
 
 // Componentes externos
@@ -13,8 +13,7 @@ import OrdersTable from '@/components/orders/OrdersTable.vue'
 // Servicios y tipos
 import { useToast } from '@/composables/useToast'
 import { getOrdersCash, payOrder } from '@/service/OrderCashService'
-import { getCustomerById, getCustomers } from '@/service/CustomersService'
-import { getEmployeeDiscountCode } from '@/service/EmployeesService'
+import { getCustomerById } from '@/service/CustomersService'
 import { formatCurrency } from '@/utils/format'
 import type { Order, Orders } from '@/types/Orders'
 import type { Customer } from '@/types/catalogs/CustomersDtos'

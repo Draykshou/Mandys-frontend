@@ -13,7 +13,7 @@ import {
   postCashRegisterReconciliation,
   putReasonDiscrepancy,
 } from '@/service/SalesService'
-import type { Branch } from '@/types/BranchesDtos'
+import type { Branch } from '@/types/catalogs/BranchesDtos'
 import type { CashRegister } from '@/types/CashRegisterDtos'
 import type { CashRegisterReconciliation } from '@/types/CashRegisterReconciliationDtos'
 import type { CashRegisterReconciliationStatus } from '@/types/CashRegisterReconciliationStatusDtos'
@@ -271,7 +271,7 @@ const loadBranches = async () => {
       selectedBranchId.value = branches.value[0].id
       selectedBranchName.value = branches.value[0].name
     } else {
-      selectedBranchId.value = auth.value.user?.branchId
+      selectedBranchId.value = auth.value.user?.branchId ?? undefined
       selectedBranchName.value = branches.value.find(branch => branch.id === selectedBranchId.value)?.name ?? ''
     }
   } catch (error) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Banknote } from 'lucide-vue-next'
-import type { Branch } from '@/types/BranchesDtos'
+import type { Branch } from '@/types/catalogs/BranchesDtos'
 import type { CashRegister } from '@/types/CashRegisterDtos'
 
 const props = withDefaults(

@@ -101,7 +101,7 @@ const menuItems = computed(() => [
   },
   {
     key: 'orders',
-    label: 'órdenes',
+    label: 'Órdenes',
     icon: ClockArrowUp,
     path: '/catalogs/orders',
     roles: ['Administrador', 'Cajero'],
