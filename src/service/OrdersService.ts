@@ -51,17 +51,12 @@ export interface CreateOrderPayload {
   amountPaid: number | null
 }
 
-export async function createOrder(branchId: number, payload: OrderRequest): Promise<void> {
+export async function createOrder(branchId: number, payload: CreateOrderPayload): Promise<void> {
   if (!Number.isInteger(branchId) || branchId <= 0) {
     throw new Error(`ID de sucursal inválido: ${branchId}`)
   }
 
   await api.post(`/branches/${branchId}/orders`, payload)
-}
-
-export async function createOrderCash(payload: OrderRequest): Promise<void> {
-  const response = await api.post(`/orders`, payload)
-  return response.data
 }
 
 

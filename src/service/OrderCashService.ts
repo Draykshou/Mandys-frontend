@@ -25,3 +25,8 @@ export async function getOrdersCash(
 
     return response.data
 }
+
+export async function payOrder(orderId: number, amountPaid: number): Promise<void> {
+    const response = await api.post(`/orders/${orderId}/pay`, { amountPaid })
+    return response.data
+}

@@ -14,6 +14,7 @@ export interface OrderRequest {
   customerId: number | null;
   pointsToSpend: number | null;
   amountPaid: number | null;
+  employeeDiscountCode: number | null
 }
 
 export interface Orders {
@@ -29,11 +30,15 @@ export interface Order {
     branchId: number
     branchName: string
     createdByUserId: number
+    createByUserName: string
     createdByRole: string
     customerId: number | null
+    customerName: string
     status: string
     completedAt: string | null
     subtotalAmount: number
+    discountPercentage: number
+    discountAmount: number
     pointsSpent: number
     totalAmount: number
     pointsEarned: number

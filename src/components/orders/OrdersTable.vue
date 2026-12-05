@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { ChevronLeft, ChevronRight } from 'lucide-vue-next'
 import { animate } from 'animejs'
-import { formatCurrency } from '@/utils/format'
+import { formatCurrency, formatDateTime } from '@/utils/format'
 import type { Order } from '@/types/Orders'
 
 // ---------------------------------------------------------------------------
@@ -15,19 +15,22 @@ const props = withDefaults(
     pagina: number
     totalPaginas: number
     tamanoPagina?: number
+    /** Muestra la última columna con el botón "Pagar" (vista de órdenes por cobrar). */
+    mostrarPagar?: boolean
   }>(),
-  { tamanoPagina: 20 },
+  { tamanoPagina: 20, mostrarPagar: false },
 )
 
 const emit = defineEmits<{
   verContenido: [orden: Order]
+  pagar: [orden: Order]
   cambiarPagina: [pagina: number]
 }>()
 
 // ---------------------------------------------------------------------------
 // Paginación
 // ---------------------------------------------------------------------------
-const cantidadColumnas = 8
+const cantidadColumnas = computed(() => 8 + (props.mostrarPagar ? 1 : 0))
 
 const rangoMostrado = computed(() => {
   if (props.ordenes.length === 0) return '0'
@@ -76,7 +79,8 @@ const alEntrar = (el: Element, hecho: () => void) => {
       <table class="w-full text-left text-body">
         <thead>
           <tr class="border-b border-neutral-100 bg-neutral-100/60 text-caption uppercase tracking-wide text-neutral-500">
-            <th class="px-6 py-3 text-left">Estado</th>
+            <th class="px-6 py-3 text-left">cliente</th>
+            <th class="px-6 py-3 text-left">fecha y hora</th>
             <th class="px-6 py-3 text-left">Subtotal</th>
             <th class="px-6 py-3 text-left">Puntos gastados</th>
             <th class="px-6 py-3 text-left">Importe total</th>
@@ -84,6 +88,7 @@ const alEntrar = (el: Element, hecho: () => void) => {
             <th class="px-6 py-3 text-left">Importe pagado</th>
             <th class="px-6 py-3 text-left">Cambio</th>
             <th class="px-6 py-3 text-left">Contenido</th>
+            <th v-if="mostrarPagar" class="px-6 py-3 text-left">Pago</th>
           </tr>
         </thead>
 
@@ -95,12 +100,10 @@ const alEntrar = (el: Element, hecho: () => void) => {
             class="border-b border-neutral-50 last:border-0 hover:bg-neutral-100/60"
           >
             <td class="px-6 py-4 text-left">
-              <span
-                class="chip inline-flex items-center justify-center rounded-xl bg-neutral-100 text-secondary-700"
-                style="padding: 0.25rem 0.625rem"
-              >
-                {{ orden.status || '—' }}
-              </span>
+              <span class="text-secondary-800">{{ orden.customerName || 'Sin nombre'}}</span>
+            </td>
+            <td class="px-6 py-4 text-left">
+              <span class="text-secondary-800">{{ formatDateTime(orden.createdAt) }}</span>
             </td>
             <td class="px-6 py-4 text-left">
               <span class="text-secondary-800">{{ formatCurrency(orden.subtotalAmount) }}</span>
@@ -127,6 +130,15 @@ const alEntrar = (el: Element, hecho: () => void) => {
                 @click="emit('verContenido', orden)"
               >
                 Ver
+              </button>
+            </td>
+            <td v-if="mostrarPagar" class="px-6 py-4 text-left">
+              <button
+                type="button"
+                class="rounded-xl bg-primary-600 px-3.5 py-1.5 text-caption font-semibold text-neutral-50 transition-colors hover:bg-primary-700 active:bg-primary-800"
+                @click="emit('pagar', orden)"
+              >
+                Pagar
               </button>
             </td>
           </tr>

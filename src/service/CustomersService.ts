@@ -20,6 +20,20 @@ export async function getCustomers(
     return response.data
 }
 
+export async function getCustomerById(id: number): Promise<Customer> {
+    const response = await api.get<Customer>(`/customers/${id}`)
+    return response.data
+}
+
+export async function getCustomerByEmail(email: string): Promise<Customer> {
+    const response = await api.get<Customer>(`/customers/by-email`, {
+        params: {
+            email: email || undefined,
+        }
+    })
+    return response.data
+}
+
 export async function postCustomer(payload: RegisterCustomer): Promise<Customer> {
     const response = await api.post<Customer>("/customers", payload)
     return response.data

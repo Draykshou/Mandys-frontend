@@ -12,16 +12,18 @@ import { useToast } from '@/composables/useToast'
 // Servicios y tipos
 import useAuth from '@/composables/useAuth'
 import { getMenuProducts, getMenuDishes, getMenuCombos } from '@/service/MenuService';
-import { getCustomers } from '@/service/CustomersService';
+import { getCustomers, getCustomerByEmail } from '@/service/CustomersService';
 import { createOrderCash } from '@/service/OrderCashService';
 import type { MenuItem } from '@/types/Menu';
 import type { OrderRequest } from '@/types/Orders';
 import type { Customer } from '@/types/catalogs/CustomersDtos';
+import type { EmployeeDiscount } from '@/types/EmployeeDiscount';
 import axios from 'axios';
+import { getEmployeeDiscountCode } from '@/service/EmployeesService';
 
 
 definePage({
-  meta: { roles: ["Cajero", "Administrador"]},
+  meta: { roles: ["Cajero", "Administrador"] },
 });
 
 const titulo = ref('Menu')
@@ -146,36 +148,100 @@ const EliminarProductoDeOrden = (producto: OrderMenuItem) => {
 }
 
 // ------------------------------ Apartado Venta -------------------------------------------
-const correoUsuario = ref('')
+const tipoDescuentoActivo = ref<'cliente' | 'empleado' | null>(null)
+const descuentoEmpleado = ref<Awaited<ReturnType<typeof getEmployeeDiscountCode>> | null>(null)
+
+
+
+const inputDescuento = ref('')
 const cliente = ref<Customer | null>(null)
 const sePuedeAplicarDescuento = ref(false)
 const mostrarResultadoBusquedaUsuario = ref(false)
-const aplicarDescuento = ref(false)
 const cantidadPagada = ref(0)
+const usarPuntosCliente = ref(false)
+const mensajeErrorDescuento = ref('')
 
-const buscarUsuario = async (correo: string) => {
-  cliente.value = null
-  mostrarResultadoBusquedaUsuario.value = false
+const validarDescuento = async () => {
+  mensajeErrorDescuento.value = ''
+
+  if (!inputDescuento.value.trim()) {
+    mensajeErrorDescuento.value = 'Ingrese un correo o código de descuento.'
+    return
+  }
+
+  // Si ya hay un cliente asociado, no permitimos cambiarlo.
+  if (cliente.value) return
+
+  // Reiniciar validación anterior
+  descuentoEmpleado.value = null
+  tipoDescuentoActivo.value = null
+  usarPuntosCliente.value = false
   sePuedeAplicarDescuento.value = false
+  mostrarResultadoBusquedaUsuario.value = false
 
-  console.log('Buscando usuario con correo:', correo)
-  await getCustomers(1, 20, '', correo, '')
-    .then(response => {
-      if (response.items.length > 0 && correoUsuario.value !== '') {
+  const valor = inputDescuento.value.trim()
+  const esCorreo = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)
+
+  if (esCorreo) {
+    try {
+      const response = await getCustomerByEmail(valor)
+
+      if (response) {
+        cliente.value = response
         sePuedeAplicarDescuento.value = true
-        cliente.value = response.items[0]
+        mostrarResultadoBusquedaUsuario.value = true
       } else {
-        sePuedeAplicarDescuento.value = false
-        cliente.value = null
+        mensajeErrorDescuento.value = 'No se encontró ningún cliente con ese correo.'
       }
-      mostrarResultadoBusquedaUsuario.value = true
-    })
-    .catch(error => {
-      console.error('Error al buscar usuario:', error)
-      sePuedeAplicarDescuento.value = false
-      mostrarResultadoBusquedaUsuario.value = true
-    })
-    console.log('Usuario encontrado:', cliente.value)
+
+    } catch (error) {
+      console.error('Error al buscar cliente:', error)
+      mensajeErrorDescuento.value = 'No se encontró ningún cliente con ese correo.'
+    }
+
+    return
+  }
+
+  // Validar código de empleado
+  try {
+    const response = await getEmployeeDiscountCode()
+
+    if (valor === response.code) {
+      descuentoEmpleado.value = response
+      tipoDescuentoActivo.value = 'empleado'
+    } else {
+      mensajeErrorDescuento.value = 'Código de descuento incorrecto.'
+    }
+
+  } catch (error) {
+    console.error('Error al validar descuento:', error)
+    mensajeErrorDescuento.value = 'No se pudo validar el código de descuento.'
+  }
+}
+
+const activarDescuentoCliente = () => {
+  if (!cliente.value) return
+
+  tipoDescuentoActivo.value = 'cliente'
+}
+
+const cancelarDescuento = () => {
+  tipoDescuentoActivo.value = null
+  cliente.value = null
+  descuentoEmpleado.value = null
+  sePuedeAplicarDescuento.value = false
+  mostrarResultadoBusquedaUsuario.value = false
+  inputDescuento.value = ''
+}
+
+const cambiarUsoPuntos = () => {
+  if (!cliente.value) return
+
+  usarPuntosCliente.value = !usarPuntosCliente.value
+
+  tipoDescuentoActivo.value = usarPuntosCliente.value
+    ? 'cliente'
+    : null
 }
 
 const importeOrden = computed(() =>
@@ -183,11 +249,18 @@ const importeOrden = computed(() =>
 )
 
 // Descuento aplicable según los puntos del cliente
-const descuentoOrden = computed(() =>
-  aplicarDescuento.value
-    ? Math.min(importeOrden.value, cliente.value?.points ?? 0)
-    : 0
-)
+const descuentoOrden = computed(() => {
+  if (tipoDescuentoActivo.value === 'cliente' && usarPuntosCliente.value) {
+    return Math.min(importeOrden.value, cliente.value?.points ?? 0)
+  }
+
+  if (tipoDescuentoActivo.value === 'empleado') {
+    const porcentaje = descuentoEmpleado.value?.discountPercentage ?? 0
+    return Number((importeOrden.value * (porcentaje / 100)).toFixed(2))
+  }
+
+  return 0
+})
 
 // Importe final después de aplicar el descuento
 const importeTotal = computed(() =>
@@ -221,10 +294,16 @@ const confirmarVenta = async () => {
         quantity: item.quantity
       })),
 
-    customerId: cliente.value?.id ?? null,
+    customerId: tipoDescuentoActivo.value === 'cliente'
+      ? cliente.value?.id ?? null
+      : null,
 
-    pointsToSpend: aplicarDescuento.value
+    pointsToSpend: tipoDescuentoActivo.value === 'cliente'
       ? descuentoOrden.value
+      : null,
+
+    employeeDiscountCode: tipoDescuentoActivo.value === 'empleado'
+      ? descuentoOrden.value ?? null
       : null,
 
     amountPaid: cantidadPagada.value
@@ -273,7 +352,7 @@ const estadoOrden = () => {
 
 const estadoVenta = () => {
   cliente.value = null
-  correoUsuario.value = ''
+  inputDescuento.value = ''
   ventaEnCurso.value = true
   ordenEnCurso.value = false
   cantidadPagada.value = 0
@@ -324,7 +403,8 @@ onMounted(async () => {
             width="w-44" @click="estadoOrden" />
           <div v-if="ordenEnCurso" class="flex flex-row gap-4">
             <Button label="Cancelar" :icon="CircleX" variant="secondary" width="w-48" @click="estadoMenu" />
-            <Button :disabled="ordenItems.length === 0" label="Continuar" :icon="CircleArrowRight" variant="primary" width="w-48" @click="estadoVenta" />
+            <Button :disabled="ordenItems.length === 0" label="Continuar" :icon="CircleArrowRight" variant="primary"
+              width="w-48" @click="estadoVenta" />
           </div>
           <div v-if="ventaEnCurso" class="flex flex-row gap-4">
             <Button label="Atras" :icon="CircleArrowLeft" variant="secondary" width="w-48" @click="estadoOrden" />
@@ -405,7 +485,7 @@ onMounted(async () => {
             <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm">
               <div class="flex items-center justify-center border-b border-neutral-100 px-6 py-4">
                 <div class="flex items-center gap-2">
-                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">{{ ordenEnCurso ? 'Orden en curso' : 'Resumen de la orden' }}</h3>
+                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">{{ ordenEnCurso ? 'Orden encurso' : 'Resumen de la orden' }}</h3>
                 </div>
               </div>
               <div class="max-h-150 overflow-y-auto overflow-x-auto">
@@ -467,7 +547,7 @@ onMounted(async () => {
               <label class="bg-neutral-50 text-secondary-800 rounded-xl px-4 py-2 inline-block shadow-sm">
                 Total:
                 <span class="text-primary-800">
-                  {{ '$ ' + ordenItems.reduce((total, item) => item.price * item.quantity + total, 0).toFixed(2) }}
+                  {{'$ ' + ordenItems.reduce((total, item) => item.price * item.quantity + total, 0).toFixed(2)}}
                 </span>
               </label>
             </div>
@@ -477,27 +557,63 @@ onMounted(async () => {
             <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm">
               <div class="flex flex-col items-center justify-center border-b border-neutral-100 px-6 py-4">
                 <div class="flex items-center gap-2">
-                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">{{ ordenEnCurso ? 'Orden en curso' : 'Resumen de la orden' }}</h3>
+                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">Venta</h3>
                 </div>
 
                 <hr class="my-2 w-full border-neutral-200" />
 
-                <div class="flex flex-col text-center justify-center items-center gap-2">
+                <div class="flex flex-col items-center justify-center gap-2 text-center">
                   <h3 class="font-bold">Aplicar descuentos</h3>
-                  <p >Ingrese un correo para validar usuario</p>
-                  <input v-model="correoUsuario" type="text" placeholder="Correo electrónico" class="w-64 my-4 rounded-xl border border-neutral-300 bg-neutral-50
-                    py-2 pl-3 pr-3 text-secondary-900 outline-none
-                    focus:border-primary-600 focus:ring-2 focus:ring-primary-100
-                    transition-all duration-200"
-                  />
-                  <Button label="Buscar usuario" :icon="Search" variant="primary" width="w-48" @click="buscarUsuario(correoUsuario)" />
-                  <p v-if="mostrarResultadoBusquedaUsuario" class="text-sm"
-                    :class="sePuedeAplicarDescuento ? 'text-green-600' : 'text-red-600'">
-                    {{ sePuedeAplicarDescuento ? 'Hola ' + cliente?.firstName + ' ' + cliente?.fatherLastName + '. Puede aplicar el descuento.' : 'Usuario no encontrado. No se puede aplicar el descuento.' }}
+
+                  <p>Ingrese un correo o código de descuento</p>
+
+                  <input v-model="inputDescuento" type="text"
+                    :disabled="!!cliente || tipoDescuentoActivo === 'empleado'"
+                    placeholder="Correo o código de descuento"
+                    class="w-64 my-4 rounded-xl border border-neutral-300 bg-neutral-50 py-2 px-3 text-secondary-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 disabled:opacity-50" />
+
+                  <Button v-if="!cliente && tipoDescuentoActivo !== 'empleado'" label="Validar descuento" :icon="Search"
+                    variant="primary" width="w-48" @click="validarDescuento" />
+
+                  <!-- Mensaje de error -->
+                  <p v-if="mensajeErrorDescuento" class="text-sm text-red-600">
+                    {{ mensajeErrorDescuento }}
                   </p>
-                  <p v-if="sePuedeAplicarDescuento" class="text-sm">Puntos disponibles: <span class="text-primary-600">{{ cliente?.points }}</span></p>
-                  <Button v-if="sePuedeAplicarDescuento && !aplicarDescuento" label="Aplicar descuento" :icon="Tag" variant="secondary" width="w-64" @click="aplicarDescuento = true" />
-                  <Button v-if="sePuedeAplicarDescuento && aplicarDescuento" label="Cancelar descuento" :icon="CircleX" variant="secondary" width="w-64" @click="aplicarDescuento = false" />
+
+                  <!-- Cliente encontrado -->
+                  <div v-if="cliente" class="flex flex-col items-center gap-2">
+                    <p class="text-sm text-green-600">
+                      Cliente asociado: {{ cliente.firstName }} {{ cliente.fatherLastName }}
+                    </p>
+
+                    <p class="text-sm">
+                      Puntos disponibles:
+                      <span class="text-primary-600">{{ cliente.points }}</span>
+                    </p>
+
+                    <Button :label="usarPuntosCliente ? 'No utilizar puntos' : 'Utilizar puntos'" :icon="Tag"
+                      variant="secondary" width="w-64" @click="cambiarUsoPuntos" />
+
+                    <p v-if="usarPuntosCliente" class="text-sm text-green-600">
+                      Se utilizarán {{ descuentoOrden.toFixed(2) }} puntos.
+                    </p>
+
+                    <p v-else class="text-sm text-neutral-500">
+                      El cliente recibirá puntos por esta compra, pero no utilizará los disponibles.
+                    </p>
+                  </div>
+
+                  <!-- Descuento de empleado -->
+                  <div v-if="tipoDescuentoActivo === 'empleado'" class="flex flex-col items-center gap-2">
+                    <p class="text-sm text-green-600">
+                      Código de empleado validado.
+                    </p>
+
+                    <p class="text-sm">
+                      Descuento aplicado:
+                      {{ descuentoEmpleado?.discountPercentage }}%
+                    </p>
+                  </div>
                 </div>
 
                 <hr class="my-2 w-full border-neutral-200" />
@@ -505,24 +621,20 @@ onMounted(async () => {
                 <div class="flex flex-col pt-4 text-center justify-center items-center gap-2">
                   <h3 class="font-bold">Total de la orden</h3>
                   <p>Total de la orden: <span class="text-primary-600">{{ '$ ' + importeOrden.toFixed(2) }}</span></p>
-                  <p>Descuento: <span class="text-primary-600">{{ aplicarDescuento ? '-$ ' + descuentoOrden.toFixed(2) : 'Sin descuento' }}</span></p>
+                  <p>Descuento: <span class="text-primary-600">{{ tipoDescuentoActivo !== null ? '-$ ' +
+                    descuentoOrden.toFixed(2) : 'Sin descuento' }}</span></p>
                   <p>Importe total: <span class="text-primary-600">{{ '$ ' + importeTotal }}</span></p>
-                  <input
-                    id="cantidadPagada"
-                    v-model.number="cantidadPagada"
-                    type="number"
-                    min="0"
-                    step="0.01"
+                  <input id="cantidadPagada" v-model.number="cantidadPagada" type="number" min="0" step="0.01"
                     placeholder="0.00"
-                    class="w-48 rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-center text-secondary-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 transition-all duration-200"
-                  />
+                    class="w-48 rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-center text-secondary-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 transition-all duration-200" />
                   <p v-if="cambio > 0" class="text-sm font-semibold">
                     Cambio a devolver:
                     <span class="text-primary-600">
                       {{ '$ ' + cambio.toFixed(2) }}
                     </span>
                   </p>
-                  <Button :disabled="cantidadPagada < importeTotal" label="Confirmar" :icon="CircleCheck" variant="primary" width="w-48" @click="confirmarVenta" />
+                  <Button :disabled="cantidadPagada < importeTotal" label="Confirmar" :icon="CircleCheck"
+                    variant="primary" width="w-48" @click="confirmarVenta" />
                 </div>
 
               </div>
@@ -531,7 +643,7 @@ onMounted(async () => {
         </div>
       </div>
       <AppToast :visible="toast.visible" :mensaje="toast.mensaje" :tipo="toast.tipo" :duracion="toast.duracion"
-          @cerrar="cerrarToast" />
+        @cerrar="cerrarToast" />
     </main>
 
   </div>
