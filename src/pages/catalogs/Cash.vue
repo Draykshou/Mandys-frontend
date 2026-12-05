@@ -303,7 +303,7 @@ const confirmarVenta = async () => {
       : null,
 
     employeeDiscountCode: tipoDescuentoActivo.value === 'empleado'
-      ? descuentoOrden.value ?? null
+      ? descuentoEmpleado.value?.code ?? null
       : null,
 
     amountPaid: cantidadPagada.value

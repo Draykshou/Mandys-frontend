@@ -83,8 +83,10 @@ const alEntrar = (el: Element, hecho: () => void) => {
             <th class="px-6 py-3 text-left">fecha y hora</th>
             <th class="px-6 py-3 text-left">Subtotal</th>
             <th class="px-6 py-3 text-left">Puntos gastados</th>
-            <th class="px-6 py-3 text-left">Importe total</th>
             <th class="px-6 py-3 text-left">Puntos ganados</th>
+            <th class="px-6 py-3 text-left">Descuento</th>
+            <th class="px-6 py-3 text-left">Descuento aplicado</th>
+            <th class="px-6 py-3 text-left">Importe total</th>
             <th class="px-6 py-3 text-left">Importe pagado</th>
             <th class="px-6 py-3 text-left">Cambio</th>
             <th class="px-6 py-3 text-left">Contenido</th>
@@ -112,10 +114,16 @@ const alEntrar = (el: Element, hecho: () => void) => {
               <span class="text-secondary-800">{{ orden.pointsSpent }}</span>
             </td>
             <td class="px-6 py-4 text-left">
-              <span class="text-secondary-800">{{ formatCurrency(orden.totalAmount) }}</span>
+              <span class="text-secondary-800">{{ orden.pointsEarned }}</span>
             </td>
             <td class="px-6 py-4 text-left">
-              <span class="text-secondary-800">{{ orden.pointsEarned }}</span>
+              <span class="text-secondary-800">{{ orden.discountPercentage === 0 ? 'No aplica' : '% ' + orden.discountPercentage }}</span>
+            </td>
+            <td class="px-6 py-4 text-left">
+              <span class="text-secondary-800">{{ orden.discountAmount === 0 ? 'No aplica' : '$ ' + orden.discountAmount }}</span>
+            </td>
+            <td class="px-6 py-4 text-left">
+              <span class="text-secondary-800">{{ formatCurrency(orden.totalAmount) }}</span>
             </td>
             <td class="px-6 py-4 text-left">
               <span class="text-secondary-800">{{ formatCurrency(orden.amountPaid) }}</span>

@@ -12,7 +12,8 @@ import {
   Warehouse,
   Salad,
   ShoppingCart,
-  ClockArrowUp
+  ClockArrowUp,
+  BadgeDollarSign,
 } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import useAuth from '@/composables/useAuth'
@@ -103,6 +104,13 @@ const menuItems = computed(() => [
     icon: ClockArrowUp,
     path: '/catalogs/orders',
     roles: ['Administrador', 'Cajero'],
+  },
+  {
+    key: 'sales',
+    label: 'Ventas',
+    icon: BadgeDollarSign,
+    path: '/catalogs/sales',
+    roles: ['Administrador', 'Gerente de Operaciones', 'Gerente Sucursal'],
   },
 ])
 

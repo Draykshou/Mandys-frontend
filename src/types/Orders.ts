@@ -14,7 +14,7 @@ export interface OrderRequest {
   customerId: number | null;
   pointsToSpend: number | null;
   amountPaid: number | null;
-  employeeDiscountCode: number | null
+  employeeDiscountCode: string | null
 }
 
 export interface Orders {
