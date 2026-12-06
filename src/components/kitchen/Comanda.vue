@@ -17,6 +17,7 @@ const emit = defineEmits<{
 }>();
 
 const status = ref<string>(props.order.status)
+const delayed = ref<boolean>(Boolean(props.order.isDelayed))
 const busy = ref<boolean>(false)
 const showCancelModal = ref<boolean>(false)
 
@@ -27,9 +28,16 @@ watch(
     },
 )
 
+watch(
+    () => props.order.isDelayed,
+    (nextDelayed) => {
+        delayed.value = Boolean(nextDelayed)
+    },
+)
+
 const normalizedStatus = computed(() => status.value.trim().toLowerCase())
 const isCompleted = computed(() => normalizedStatus.value === 'preparado')
-const isDelayed = computed(() => normalizedStatus.value.startsWith('retrasad'))
+const isDelayed = computed(() => delayed.value || normalizedStatus.value.startsWith('retrasad'))
 const isCancelled = computed(() => normalizedStatus.value.startsWith('cancelad'))
 
 const badgeInfo = computed(() => {
@@ -40,7 +48,7 @@ const badgeInfo = computed(() => {
         return { label: 'Cancelada', classes: 'bg-red-100 text-red-700' }
     }
     if (isDelayed.value) {
-        return { label: 'Retrasada', classes: 'bg-amber-100 text-amber-800' }
+        return { label: 'Retrasada', classes: 'border border-amber-300/80 bg-amber-100 text-amber-900' }
     }
     return { label: 'En preparación', classes: 'bg-tertiary-100 text-tertiary-800' }
 })
@@ -127,7 +135,7 @@ const handleMarkDelayed = async () => {
     busy.value = true
     try {
         await markOrderDelayed(props.order.id);
-        status.value = 'retrasado';
+        delayed.value = true;
         emit('result', 'Comanda marcada como retrasada.', 'actualizar');
     } catch (err) {
         console.error('No se pudo marcar la comanda como retrasada:', err);
@@ -156,10 +164,12 @@ const handleCancelOrder = async () => {
 
 <template>
     <article
-        class="flex flex-col justify-between rounded-2xl border border-neutral-200 bg-neutral-100/70 p-5 shadow-xs transition-all hover:shadow-md">
+        class="flex flex-col justify-between rounded-2xl border p-5 shadow-xs transition-all hover:shadow-md"
+        :class="isDelayed ? 'order-delayed-card' : 'border-neutral-200 bg-neutral-100/70'">
         <div>
             <!-- Cabecera de comanda -->
-            <div class="flex items-start justify-between gap-3 border-b border-neutral-200 pb-3">
+            <div class="flex items-start justify-between gap-3 border-b pb-3"
+                :class="isDelayed ? 'border-amber-200/80' : 'border-neutral-200'">
                 <div>
                     <h3 class="text-body-lg font-bold text-secondary-900">
                         {{ `Comanda #${order.id}` }}
@@ -183,7 +193,8 @@ const handleCancelOrder = async () => {
 
                 <ul v-if="orderLines.length > 0" class="space-y-2">
                     <li v-for="line in orderLines" :key="line.key"
-                        class="flex items-start justify-between gap-3 rounded-xl border border-neutral-200/80 bg-neutral-50 px-3 py-2">
+                        class="flex items-start justify-between gap-3 rounded-xl border px-3 py-2"
+                        :class="isDelayed ? 'border-amber-200/70 bg-neutral-50/95' : 'border-neutral-200/80 bg-neutral-50'">
                         <div class="min-w-0">
                             <p class="text-body font-semibold text-secondary-900">
                                 {{ line.nombre }}
@@ -200,14 +211,16 @@ const handleCancelOrder = async () => {
                 </ul>
 
                 <p v-else
-                    class="rounded-xl bg-neutral-50 px-3 py-2 text-caption text-neutral-500 border border-neutral-200/80">
+                    class="rounded-xl border px-3 py-2 text-caption text-neutral-500"
+                    :class="isDelayed ? 'border-amber-200/70 bg-neutral-50/95' : 'border-neutral-200/80 bg-neutral-50'">
                     Sin detalle de ítems en la respuesta.
                 </p>
             </div>
         </div>
 
         <!-- Pie de tarjeta -->
-        <div class="mt-4 flex flex-col gap-2 border-t border-neutral-200 pt-3">
+        <div class="mt-4 flex flex-col gap-2 border-t pt-3"
+            :class="isDelayed ? 'border-amber-200/80' : 'border-neutral-200'">
             <template v-if="isCancelled">
                 <div
                     class="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-label font-bold text-red-700">
