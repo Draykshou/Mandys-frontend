@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ChevronsUpDown, IdCard, KeyRound, LogOut } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import useAuth from '@/composables/useAuth'
+import ChangePasswordForm from '@/components/ChangePasswordForm.vue'
 import LogoutConfirmToast from '@/components/LogoutConfirmToast.vue'
+import BaseModal from '@/components/ui/BaseModal.vue'
 
 withDefaults(
   defineProps<{
@@ -24,6 +26,7 @@ const { state: auth, logout } = useAuth()
 
 const menuAbierto = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
+const mostrarCambioContrasena = ref(false)
 
 /** Datos reales de la sesión (useAuth); sin valores mock. */
 const nombreUsuario = computed(() => {
@@ -67,6 +70,7 @@ function manejarTecla(event: KeyboardEvent) {
 
 function seleccionarCambiarContrasena() {
   cerrarMenu()
+  mostrarCambioContrasena.value = true
   emit('cambiar-contrasena')
 }
 
@@ -210,6 +214,27 @@ onBeforeUnmount(() => {
         class="shrink-0 text-secondary-500"
       />
     </button>
+
+    <BaseModal
+      :open="mostrarCambioContrasena"
+      title="Cambiar contraseña"
+      subtitle="Actualiza la contraseña de acceso a tu cuenta."
+      :icon="KeyRound"
+      size="md"
+      @close="mostrarCambioContrasena = false"
+    >
+      <ChangePasswordForm :card="false" :show-header="false" />
+
+      <template #footer="{ close }">
+        <button
+          type="button"
+          class="ml-auto rounded-xl border border-neutral-200 bg-white px-6 py-3 text-sm font-semibold text-secondary-700 transition-colors hover:bg-neutral-200"
+          @click="close"
+        >
+          Cerrar
+        </button>
+      </template>
+    </BaseModal>
 
     <LogoutConfirmToast
       :visible="confirmandoSalida"
