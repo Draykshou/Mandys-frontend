@@ -11,6 +11,7 @@ import Button from '@/components/ui/Button.vue'
 import OrdersTable from '@/components/orders/OrdersTable.vue'
 
 // Servicios y tipos
+import { useOrdersHub } from '@/composables/useOrdersHub'
 import { useToast } from '@/composables/useToast'
 import { getOrdersCash, payOrder } from '@/service/OrderCashService'
 import { getCustomerById } from '@/service/CustomersService'
@@ -278,7 +279,17 @@ const obtenerMensajeError = (err: unknown, mensajePorDefecto: string) => {
   return mensajePorDefecto
 }
 
-onMounted(() => cargarOrdenes())
+// ---------------------------------------------------------------------------
+// SignalR (actualización en tiempo real)
+// ---------------------------------------------------------------------------
+const { connect: conectarHubOrdenes } = useOrdersHub(() => {
+  void cargarOrdenes(paginaActual.value, vistaActual.value)
+})
+
+onMounted(async () => {
+  await cargarOrdenes()
+  await conectarHubOrdenes()
+})
 </script>
 
 <template>
