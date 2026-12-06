@@ -134,7 +134,6 @@ const confirmOrder = async () => {
       combos: items.value
         .filter(({ item }) => item.kind === 'combo')
         .map(({ item, quantity }) => ({ comboId: item.catalogId, quantity })),
-      cardPayment: null,
       customerId: null,
       pointsToSpend: null,
       amountPaid: null,

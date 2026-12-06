@@ -1,5 +1,4 @@
 import { api } from '@/lib/api-client'
-import type { OrderRequest } from '@/types/Orders'
 
 export interface OrderLine {
   productId?: number
