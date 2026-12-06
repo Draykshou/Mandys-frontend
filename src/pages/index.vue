@@ -367,11 +367,11 @@ const placeOrder = () => {
           id="active-branch"
           :value="selectedBranchId ?? ''"
           :disabled="loadingBranches || loading || branches.length === 0"
-          class="field-control field-control-ok h-10 w-full max-w-xs px-3 text-sm"
+          class="field-control field-control-ok h-10 w-full max-w-xs rounded-none bg-white px-3 text-sm text-secondary-900"
           @change="handleBranchChange"
         >
-          <option value="">{{ loadingBranches ? 'Cargando sucursales...' : 'Selecciona una sucursal' }}</option>
-          <option v-for="branch in branches" :key="branch.id" :value="branch.id">
+          <option value="" disabled hidden>{{ loadingBranches ? 'Cargando sucursales...' : 'Selecciona una sucursal' }}</option>
+          <option v-for="branch in branches" :key="branch.id" :value="branch.id" class="bg-white text-secondary-900">
             {{ branch.name }}
           </option>
         </select>
