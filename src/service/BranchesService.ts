@@ -5,7 +5,8 @@ export async function getBranches(
     page = 1,
     pageSize = 20,
     search = '',
-    orderBy = ''
+    orderBy = '',
+    warehouseOnly: null | boolean = null
 ) {
     const response = await api.get<Branches>('/branches', {
         params: {
@@ -13,6 +14,7 @@ export async function getBranches(
             pageSize,
             search: search || undefined,
             orderBy,
+            warehouseOnly,
         }
     })
     console.debug('Respuesta cruda de GET /branches:', response.data)

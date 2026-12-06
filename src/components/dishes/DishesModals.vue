@@ -4,7 +4,7 @@ import { ref, computed } from 'vue'
 import { DollarSign, OctagonAlert, FileText, X } from 'lucide-vue-next'
 import type { Dish, Recipe, CreateDish, UpdateDish } from '@/types/catalogs/DishesDtos'
 import DeleteModal from '@/components/modals/DeleteModal.vue'
-import DishesRecipeModal from '@/components/modals/DishesRecipeModal.vue'
+import DishesRecipeModal from '@/components/dishes/DishesRecipeModal.vue'
 
 const emit = defineEmits<{
   close: []
@@ -247,11 +247,9 @@ const exportarPdf = async () => {
           </label>
 
           <div class="flex items-center gap-4">
-
-            <!-- Input oculto -->
+            
             <input ref="fileInput" type="file" accept="image/png, image/jpeg, image/webp" class="hidden"
               @change="handleImageChange" />
-
             <!-- Botón para seleccionar -->
             <button type="button" @click="openFileSelector" class="px-4 py-3 border rounded-xl text-sm
              bg-neutral-100 text-neutral-800 font-medium

@@ -1,4 +1,5 @@
 import { api } from '@/lib/api-client'
+import type { OrderRequest } from '@/types/Orders'
 
 export interface OrderLine {
   productId?: number
@@ -45,12 +46,6 @@ export interface CreateOrderPayload {
   products: { productId: number; quantity: number }[]
   dishes: { dishId: number; quantity: number }[]
   combos: { comboId: number; quantity: number }[]
-  cardPayment: {
-    cardNumber: string
-    cardHolder: string
-    expiryDate: string
-    cvv: string
-  } | null
   customerId: number | null
   pointsToSpend: number | null
   amountPaid: number | null
@@ -63,6 +58,7 @@ export async function createOrder(branchId: number, payload: CreateOrderPayload)
 
   await api.post(`/branches/${branchId}/orders`, payload)
 }
+
 
 export async function getMyOrders(page = 1, pageSize = 10): Promise<PagedOrders> {
   const response = await api.get<PagedOrders>('/orders', {

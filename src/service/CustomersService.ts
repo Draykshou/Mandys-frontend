@@ -5,6 +5,7 @@ export async function getCustomers(
     page = 1,
     pageSize = 20,
     search = '',
+    email = '',
     orderBy = ''
 ) {
     const response = await api.get<Customers>('/customers', {
@@ -12,7 +13,22 @@ export async function getCustomers(
             page,
             pageSize,
             search: search || undefined,
+            email: email || undefined,
             orderBy,
+        }
+    })
+    return response.data
+}
+
+export async function getCustomerById(id: number): Promise<Customer> {
+    const response = await api.get<Customer>(`/customers/${id}`)
+    return response.data
+}
+
+export async function getCustomerByEmail(email: string): Promise<Customer> {
+    const response = await api.get<Customer>(`/customers/by-email`, {
+        params: {
+            email: email || undefined,
         }
     })
     return response.data

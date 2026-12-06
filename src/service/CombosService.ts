@@ -28,6 +28,13 @@ export async function putCombo(id: number, payload: UpdateCombo): Promise<Combo>
     return response.data
 }
 
+export async function putComboImage(id: number, file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+    const response = await api.put(`/combos/${id}/image`,formData)
+    return response.data
+}
+
 export async function deleteCombo(id: number): Promise<void> {
     await api.delete(`/combos/${id}`)
 }

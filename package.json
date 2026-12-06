@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@emailjs/browser": "^5.0.3",
+    "@microsoft/signalr": "^11.0.0",
     "@tailwindcss/vite": "^4.3.3",
     "animejs": "^4.5.0",
     "axios": "^1.20.0",

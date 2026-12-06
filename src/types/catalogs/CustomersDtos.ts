@@ -4,6 +4,7 @@ export interface Customer{
     fatherLastName: string
     motherLastName: string | null
     email: string
+    points: number
 }
 
 export interface RegisterCustomer{

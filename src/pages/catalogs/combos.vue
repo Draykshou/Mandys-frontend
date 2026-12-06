@@ -15,7 +15,7 @@ import ModalImg from '@/components/ModalImg.vue'
 // Servicios y tipos
 import { useToast } from '@/composables/useToast'
 import { useExportCatalog } from '@/composables/useExportCatalog'
-import { postCombo, putCombo, deleteCombo, getCombos } from '@/service/CombosService'
+import { postCombo, putCombo, deleteCombo, getCombos, putComboImage } from '@/service/CombosService'
 import type { Combo, Combos, CreateCombo, UpdateCombo } from '@/types/catalogs/CombosDtos'
 
 // posiblemente eliminar
@@ -143,12 +143,7 @@ const verContenido = (combo: Combo) => {
   modalContenidoVisible.value = true
 }
 
-const insertarCombo = async (
-  nombre: string,
-  precio: number,
-  platillos: CreateCombo['dishes'],
-  productos: CreateCombo['products'],
-) => {
+const insertarCombo = async (nombre: string, precio: number, platillos: CreateCombo['dishes'], productos: CreateCombo['products'], imagen: File | null) => {
   const combo: CreateCombo = {
     name: nombre,
     price: precio,
@@ -157,7 +152,12 @@ const insertarCombo = async (
   }
 
   try {
-    await postCombo(combo)
+    const response = await postCombo(combo)
+
+    if(imagen && response.id){
+      await putComboImage(response.id, imagen)
+    }
+
     modalInsertarVisible.value = false
     mostrarToast('Combo creado correctamente.', 'exito')
     await cargarCombos()
@@ -167,12 +167,7 @@ const insertarCombo = async (
   }
 }
 
-const actualizarCombo = async (
-  nombre: string,
-  precio: number,
-  platillos: UpdateCombo['dishes'],
-  productos: UpdateCombo['products'],
-) => {
+const actualizarCombo = async (nombre: string, precio: number, platillos: UpdateCombo['dishes'], productos: UpdateCombo['products'], imagen: File | null) => {
   if (!comboActual.value) return
 
   const combo: UpdateCombo = {
@@ -183,7 +178,13 @@ const actualizarCombo = async (
   }
 
   try {
-    await putCombo(comboActual.value.id, combo)
+
+    const response = await putCombo(comboActual.value.id, combo)
+
+    if(imagen && response.id){
+      await putComboImage(response.id, imagen)
+    }
+
     modalEditarVisible.value = false
     mostrarToast('Combo actualizado correctamente.', 'actualizar')
     await cargarCombos()
