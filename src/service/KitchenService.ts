@@ -71,3 +71,11 @@ export async function completeOrder(orderId: number): Promise<void> {
 export async function uncompleteOrder(orderId: number): Promise<void> {
   await api.patch(`/orders/${orderId}/uncompleted`)
 }
+
+export async function markOrderDelayed(orderId: number): Promise<void> {
+  await api.patch(`/orders/${orderId}/mark-delayed`)
+}
+
+export async function cancelOrder(orderId: number): Promise<void> {
+  await api.patch(`/orders/${orderId}/cancel`)
+}
