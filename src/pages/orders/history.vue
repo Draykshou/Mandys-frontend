@@ -4,6 +4,8 @@ import { isAxiosError } from 'axios'
 import { ArrowLeft, ChevronLeft, ChevronRight, ClipboardList, CreditCard, LoaderCircle, RotateCw, X } from 'lucide-vue-next'
 import { getMyOrders, getOrderById, type Order, type PagedOrders } from '@/service/OrdersService'
 
+definePage({ meta: { roles: ['Cliente'] } })
+
 const page = ref(1)
 const pageSize = 10
 const orders = ref<PagedOrders | null>(null)

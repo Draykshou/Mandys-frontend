@@ -6,6 +6,8 @@ import useAuth from '@/composables/useAuth'
 import { getMyAccumulatedPoints } from '@/service/OrdersService'
 import { mensajeDeError } from '@/utils/apiError'
 
+definePage({ meta: { roles: ['Cliente'] } })
+
 const { state, loadUser, updateProfile } = useAuth()
 
 const firstName = ref('')
