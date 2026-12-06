@@ -230,6 +230,8 @@ const importeOrden = computed(() =>
 const descuentoOrden = computed(() => {
   // Descuento por puntos del cliente
   if (cliente.value && usarPuntosCliente.value) {
+    console.log(cliente.value.points)
+    console.log(Math.min(importeOrden.value, cliente.value.points ?? 0))
     return Math.min(importeOrden.value, cliente.value.points ?? 0)
   }
 
@@ -243,9 +245,12 @@ const descuentoOrden = computed(() => {
 })
 
 // Importe final después de aplicar el descuento
-const importeTotal = computed(() =>
-  Number((importeOrden.value - descuentoOrden.value).toFixed(2))
-)
+const importeTotal = computed(() => {
+  console.log(importeOrden.value + " - " + descuentoOrden.value)
+  return Number((importeOrden.value - descuentoOrden.value).toFixed(2))
+})
+
+
 
 const cambio = computed(() =>
   Number(Math.max(0, cantidadPagada.value - importeTotal.value).toFixed(2))
@@ -324,7 +329,7 @@ const estadoMenu = () => {
 const estadoOrden = () => {
   ordenEnCurso.value = true
   ventaEnCurso.value = false
-  titulo.value = 'Tomar orden'
+  titulo.value = 'Tomar órden'
   subtitulo.value = 'Selecciona los productos del menu y agregalos a la orden'
 }
 
@@ -463,7 +468,7 @@ onMounted(async () => {
             <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm">
               <div class="flex items-center justify-center border-b border-neutral-100 px-6 py-4">
                 <div class="flex items-center gap-2">
-                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">{{ ordenEnCurso ? 'Orden encurso' : 'Resumen de la orden' }}</h3>
+                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">{{ ordenEnCurso ? 'órden en curso' : 'Resumen de la órden' }}</h3>
                 </div>
               </div>
               <div class="max-h-150 overflow-y-auto overflow-x-auto">
@@ -541,17 +546,16 @@ onMounted(async () => {
                 <hr class="my-2 w-full border-neutral-200" />
 
                 <div class="flex flex-col items-center justify-center gap-2 text-center">
-                  <h3 class="font-bold">Aplicar descuentos</h3>
-
-                  <p>Ingrese un correo o código de descuento</p>
-
-                  <input v-model="inputDescuento" type="text"
-                    :disabled="!!cliente || tipoDescuentoActivo === 'empleado'"
-                    placeholder="Correo o código de descuento"
-                    class="w-64 my-4 rounded-xl border border-neutral-300 bg-neutral-50 py-2 px-3 text-secondary-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 disabled:opacity-50" />
-
+                  <div class="flex flex-col gap-2 items-center justify-center mb-4">
+                    <h3 class="font-bold">Aplicar descuentos</h3>
+                    <p>Ingrese un correo o código de descuento</p>
+                    <input v-model="inputDescuento" type="text"
+                      :disabled="!!cliente || tipoDescuentoActivo === 'empleado'"
+                      placeholder="Correo o código de descuento"
+                      class="w-64 rounded-xl border border-neutral-300 bg-neutral-50 py-2 px-3 text-secondary-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 disabled:opacity-50" />
+                  </div>
                   <Button v-if="!cliente && tipoDescuentoActivo !== 'empleado'" label="Validar descuento" :icon="Search"
-                    variant="primary" width="w-48" @click="validarDescuento" />
+                    variant="primary" width="w-54" @click="validarDescuento" />
 
                   <!-- Mensaje de error -->
                   <p v-if="mensajeErrorDescuento" class="text-sm text-red-600">
@@ -596,11 +600,13 @@ onMounted(async () => {
 
                 <hr class="my-2 w-full border-neutral-200" />
 
-                <div class="flex flex-col pt-4 text-center justify-center items-center gap-2">
+                <div class="flex flex-col text-center justify-center items-center gap-2">
                   <h3 class="font-bold">Total de la orden</h3>
                   <p>Total de la orden: <span class="text-primary-600">{{ '$ ' + importeOrden.toFixed(2) }}</span></p>
-                  <p>Descuento: <span class="text-primary-600">{{ tipoDescuentoActivo !== null ? '-$ ' + descuentoOrden.toFixed(2) : 'Sin descuento' }}</span></p>
+                  <p>Descuento: <span class="text-primary-600">{{ descuentoOrden > 0 ? '-$ ' + descuentoOrden : 'Sin descuento' }}</span></p>
                   <p>Importe total: <span class="text-primary-600">{{ '$ ' + importeTotal }}</span></p>
+                  <br>
+                  <p class="font-bold">Importe pagado:</p>
                   <input id="cantidadPagada" v-model.number="cantidadPagada" type="number" min="0" step="0.01"
                     placeholder="0.00"
                     class="w-48 rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-center text-secondary-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 transition-all duration-200" />
@@ -613,7 +619,6 @@ onMounted(async () => {
                   <Button :disabled="cantidadPagada < importeTotal" label="Confirmar" :icon="CircleCheck"
                     variant="primary" width="w-48" @click="confirmarVenta" />
                 </div>
-
               </div>
             </section>
           </div>

@@ -80,7 +80,7 @@ const emit = defineEmits<{
           :size="20"
           class="text-secondary-900 group-hover:text-primary-600 group-active:text-primary-700 transition-colors duration-300"
         />
-        historial
+        Historial
       </button>
 
       <button
