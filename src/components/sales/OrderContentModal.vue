@@ -6,7 +6,7 @@ import type { Order } from '@/types/OrdersDtos'
 
 const props = defineProps<{
   open: boolean
-  order: Order | null
+  order: Pick<Order, 'products' | 'dishes' | 'combos'> | null
 }>()
 
 const emit = defineEmits<{

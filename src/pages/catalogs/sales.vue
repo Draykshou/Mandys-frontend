@@ -39,6 +39,7 @@ definePage({
 
 const { state: toast, mostrar: mostrarToast, cerrar: cerrarToast } = useToast()
 const { exportar } = useExportCatalog()
+const CASH_CUT_RECOVERY_KEY = 'mandys-cash-cut-recovery'
 let allCashRegisterSalesCache: { key: string; orders: Order[] } | null = null
 const categoriasFiltro = ['Todos', 'Mayor Costo', 'Menor Costo', 'Mas Reciente', 'Mas Antiguo']
 const filtro = reactive({
@@ -94,7 +95,113 @@ const cashRegisterStatus = ref<CashRegisterReconciliationStatus | null>(null)
 const reconciliation = ref<CashRegisterReconciliation | null>(null)
 const reconciliationUserId = ref<number>()
 const reconciliationReasonSaved = ref(false)
+const cashCutReason = ref('')
+const cashCutReasonReview = ref(false)
 const emailConfigured = isCashDiscrepancyEmailConfigured()
+
+interface CashCutRecovery {
+  operatorUserId: number
+  branchId: number
+  cashRegisterId: number
+  branchName: string
+  reconciliation: CashRegisterReconciliation
+  reasonSaved: boolean
+  reason: string
+  reasonReview: boolean
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+const isCashRegisterReconciliation = (value: unknown): value is CashRegisterReconciliation => {
+  if (!isRecord(value)) return false
+  const reconciliation = value
+  return typeof reconciliation.id === 'number'
+    && typeof reconciliation.branchId === 'number'
+    && typeof reconciliation.userId === 'number'
+    && typeof reconciliation.expectedAmount === 'number'
+    && typeof reconciliation.countedAmount === 'number'
+    && typeof reconciliation.discrepancy === 'number'
+    && typeof reconciliation.hasDiscrepancy === 'boolean'
+    && typeof reconciliation.status === 'string'
+    && (reconciliation.reason === null || typeof reconciliation.reason === 'string')
+    && (reconciliation.adjustmentTransactionId === null || typeof reconciliation.adjustmentTransactionId === 'number')
+    && (reconciliation.resolvedAt === null || typeof reconciliation.resolvedAt === 'string')
+    && typeof reconciliation.createdAt === 'string'
+}
+
+const isCashCutRecovery = (value: unknown): value is CashCutRecovery => {
+  if (!isRecord(value)) return false
+  return typeof value.operatorUserId === 'number'
+    && typeof value.branchId === 'number'
+    && typeof value.cashRegisterId === 'number'
+    && typeof value.branchName === 'string'
+    && isCashRegisterReconciliation(value.reconciliation)
+    && typeof value.reasonSaved === 'boolean'
+    && typeof value.reason === 'string'
+    && typeof value.reasonReview === 'boolean'
+}
+
+const readCashCutRecovery = (): CashCutRecovery | null => {
+  try {
+    const stored = sessionStorage.getItem(CASH_CUT_RECOVERY_KEY)
+    if (!stored) return null
+
+    const value: unknown = JSON.parse(stored)
+    if (isCashCutRecovery(value)) return value
+    throw new Error('Invalid cash-cut recovery data.')
+  } catch (error) {
+    console.error('No se pudo restaurar el avance del corte:', error)
+    clearCashCutRecovery()
+    return null
+  }
+}
+
+const clearCashCutRecovery = () => {
+  try {
+    sessionStorage.removeItem(CASH_CUT_RECOVERY_KEY)
+  } catch (error) {
+    console.error('No se pudo limpiar el avance guardado del corte:', error)
+    mostrarToast('No se pudo limpiar el estado guardado del corte en esta pestaña.', 'error')
+  }
+}
+
+const persistCashCutRecovery = () => {
+  const currentReconciliation = reconciliation.value
+  const operatorUserId = auth.value.user?.id
+  const branchId = currentReconciliation?.branchId
+  const cashRegisterId = reconciliationUserId.value
+  if (
+    !currentReconciliation
+    || operatorUserId === undefined
+    || branchId === undefined
+    || cashRegisterId === undefined
+  ) return
+
+  const recovery: CashCutRecovery = {
+    operatorUserId,
+    branchId,
+    cashRegisterId,
+    branchName: selectedBranchName.value,
+    reconciliation: currentReconciliation,
+    reasonSaved: reconciliationReasonSaved.value,
+    reason: cashCutReason.value,
+    reasonReview: cashCutReasonReview.value,
+  }
+
+  try {
+    sessionStorage.setItem(CASH_CUT_RECOVERY_KEY, JSON.stringify(recovery))
+  } catch (error) {
+    console.error('No se pudo guardar el avance del corte:', error)
+    mostrarToast('No se pudo guardar el avance del corte. Evita recargar esta pestaña.', 'error')
+  }
+}
+
+watch(
+  [cashCutReason, cashCutReasonReview, reconciliationReasonSaved],
+  persistCashCutRecovery,
+  { flush: 'sync' },
+)
 
 const cashCutDisabled = computed(
   () => !requiereSelectorCaja.value
@@ -299,6 +406,9 @@ const finalizarCorte = async (mensaje: string, tipo: 'exito' | 'error' = 'exito'
   reconciliation.value = null
   reconciliationUserId.value = undefined
   reconciliationReasonSaved.value = false
+  cashCutReason.value = ''
+  cashCutReasonReview.value = false
+  clearCashCutRecovery()
   allCashRegisterSalesCache = null
   mostrarToast(mensaje, tipo)
   await loadSales(page.value)
@@ -315,6 +425,7 @@ const confirmarCorteCaja = async (countedAmount: number) => {
   try {
     reconciliation.value = await postCashRegisterReconciliation(cashRegisterId, countedAmount)
     reconciliationUserId.value = cashRegisterId
+    persistCashCutRecovery()
   } catch (error) {
     console.error('No se pudo registrar el corte de caja:', error)
     mostrarToast(mensajeDeError(error, 'No se pudo registrar el corte de caja.'), 'error')
@@ -336,6 +447,7 @@ const confirmarReporteDescuadre = async (report: CashDiscrepancyEmail) => {
     if (!reconciliationReasonSaved.value) {
       await putReasonDiscrepancy(cashRegisterId, currentReconciliation.id, report.reason)
       reconciliationReasonSaved.value = true
+      persistCashCutRecovery()
     }
 
     if (!emailConfigured) {
@@ -383,6 +495,28 @@ onMounted(async () => {
   await loadBranches()
   if (requiereSelectorCaja.value) {
     await loadCashRegisters()
+    const recovery = readCashCutRecovery()
+    const operatorUserId = auth.value.user?.id
+    const branchId = auth.value.user?.branchId
+    if (recovery) {
+      if (
+        recovery.operatorUserId === operatorUserId
+        && recovery.branchId === branchId
+        && recovery.reconciliation.branchId === recovery.branchId
+        && recovery.reconciliation.userId === recovery.cashRegisterId
+      ) {
+        selectedCashRegisterId.value = recovery.cashRegisterId
+        selectedBranchName.value = recovery.branchName
+        reconciliation.value = recovery.reconciliation
+        reconciliationUserId.value = recovery.cashRegisterId
+        reconciliationReasonSaved.value = recovery.reasonSaved
+        cashCutReason.value = recovery.reason
+        cashCutReasonReview.value = recovery.reasonReview
+        cashCutModalOpen.value = true
+      } else {
+        clearCashCutRecovery()
+      }
+    }
   } else {
     cashRegisterFilterReady.value = true
   }
@@ -488,7 +622,7 @@ async function loadSales(p = 1) {
           :selected-branch-name="selectedBranchName"
           :show-cash-cut="true"
           :cash-register-selector-disabled="cashCutModalOpen"
-          @cash-cut="cashCutModalOpen = true; reconciliation = null; reconciliationUserId = undefined; reconciliationReasonSaved = false"
+          @cash-cut="cashCutModalOpen = true; reconciliation = null; reconciliationUserId = undefined; reconciliationReasonSaved = false; cashCutReason = ''; cashCutReasonReview = false"
         />
 
         <p
@@ -511,6 +645,8 @@ async function loadSales(p = 1) {
           :open="cashCutModalOpen"
           :reconciliation="reconciliation"
           :branch-name="selectedBranchName"
+          v-model:reason="cashCutReason"
+          v-model:reason-review="cashCutReasonReview"
           :sending="emailSending || cashCutSubmitting"
           :reason-saved="reconciliationReasonSaved"
           :email-enabled="emailConfigured"
