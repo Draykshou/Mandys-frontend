@@ -4,6 +4,7 @@ import { ChevronsUpDown, IdCard, KeyRound, LogOut } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import useAuth from '@/composables/useAuth'
 import ChangePasswordForm from '@/components/ChangePasswordForm.vue'
+import EmployeeCodeModal from '@/components/EmployeeCodeModal.vue'
 import LogoutConfirmToast from '@/components/LogoutConfirmToast.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 
@@ -27,6 +28,7 @@ const { state: auth, logout } = useAuth()
 const menuAbierto = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
 const mostrarCambioContrasena = ref(false)
+const mostrarCodigoEmpleado = ref(false)
 
 /** Datos reales de la sesión (useAuth); sin valores mock. */
 const nombreUsuario = computed(() => {
@@ -76,6 +78,7 @@ function seleccionarCambiarContrasena() {
 
 function seleccionarCodigoEmpleado() {
   cerrarMenu()
+  mostrarCodigoEmpleado.value = true
   emit('codigo-empleado')
 }
 
@@ -235,6 +238,11 @@ onBeforeUnmount(() => {
         </button>
       </template>
     </BaseModal>
+
+    <EmployeeCodeModal
+      :open="mostrarCodigoEmpleado"
+      @close="mostrarCodigoEmpleado = false"
+    />
 
     <LogoutConfirmToast
       :visible="confirmandoSalida"
