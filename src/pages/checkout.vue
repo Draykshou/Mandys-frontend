@@ -24,10 +24,20 @@ const {
 const customerName = ref('')
 const email = ref('')
 const phone = ref('')
+const phonePattern = /^\d{10}$/
 const paymentMethod = ref<'cash'>('cash')
 const formError = ref('')
 const confirmed = ref(false)
 const submitting = ref(false)
+
+const handlePhoneInput = (event: Event) => {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+
+  const digits = input.value.replace(/\D/g, '').slice(0, 10)
+  input.value = digits
+  phone.value = digits
+}
 
 const branchName = computed(
   () => branches.value.find((branch) => branch.id === selectedBranchId.value)?.name ?? '',
@@ -86,6 +96,11 @@ const confirmOrder = async () => {
 
   if (!customerName.value.trim() || !email.value.trim() || !phone.value.trim()) {
     formError.value = 'Completa tu nombre, correo y teléfono para continuar.'
+    return
+  }
+
+  if (!phonePattern.test(phone.value)) {
+    formError.value = 'El teléfono debe tener exactamente 10 dígitos.'
     return
   }
 
@@ -208,7 +223,7 @@ const finishOrder = () => {
                 </label>
                 <label class="space-y-2 text-sm font-semibold">
                   Teléfono
-                  <input v-model="phone" type="tel" class="field-control field-control-ok h-11 px-3" autocomplete="tel" required />
+                  <input v-model="phone" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" class="field-control field-control-ok h-11 px-3" autocomplete="tel" required @input="handlePhoneInput" />
                   <span class="block text-xs font-normal text-secondary-500">El perfil de la cuenta no incluye teléfono; ingrésalo para este pedido.</span>
                 </label>
               </div>
