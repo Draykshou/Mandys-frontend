@@ -26,15 +26,29 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify VITE_API_URL secret exists
+      - name: Verify required secrets exist
         run: |
-          if [ -z "$VITE_API_URL" ]; then
-            echo "::error::El secreto VITE_API_URL esta vacio o no existe en GitHub Secrets!"
+          missing=0
+          for var in VITE_API_URL VITE_EMAILJS_SERVICE_ID VITE_EMAILJS_TEMPLATE_ID VITE_EMAILJS_PUBLIC_KEY; do
+            if [ -z "${!var}" ]; then
+              echo "::error::El secreto $var esta vacio o no existe en GitHub Secrets!"
+              missing=1
+            else
+              echo "$var detectado correctamente."
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
             exit 1
           fi
-          echo "VITE_API_URL detectado correctamente."
+          if [ -z "$VITE_EMAIL_LOGO_URL" ]; then
+            echo "::notice::VITE_EMAIL_LOGO_URL no definido; se usara el logo empaquetado por defecto."
+          fi
         env:
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_EMAILJS_SERVICE_ID: ${{ secrets.VITE_EMAILJS_SERVICE_ID }}
+          VITE_EMAILJS_TEMPLATE_ID: ${{ secrets.VITE_EMAILJS_TEMPLATE_ID }}
+          VITE_EMAILJS_PUBLIC_KEY: ${{ secrets.VITE_EMAILJS_PUBLIC_KEY }}
+          VITE_EMAIL_LOGO_URL: ${{ secrets.VITE_EMAIL_LOGO_URL }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -53,6 +67,10 @@ jobs:
         run: npm run build
         env:
           VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_EMAILJS_SERVICE_ID: ${{ secrets.VITE_EMAILJS_SERVICE_ID }}
+          VITE_EMAILJS_TEMPLATE_ID: ${{ secrets.VITE_EMAILJS_TEMPLATE_ID }}
+          VITE_EMAILJS_PUBLIC_KEY: ${{ secrets.VITE_EMAILJS_PUBLIC_KEY }}
+          VITE_EMAIL_LOGO_URL: ${{ secrets.VITE_EMAIL_LOGO_URL }}
           # GitHub Pages sirve el sitio en /<repo>/, p.ej. /Mandys-frontend/
           VITE_BASE_PATH: ${{ steps.pages.outputs.base_path }}/
 
