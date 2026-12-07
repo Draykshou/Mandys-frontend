@@ -33,8 +33,8 @@ const emit = defineEmits<{
 }>()
 
 const amount = ref('')
-const reason = ref('')
-const reasonReview = ref(false)
+const reason = defineModel<string>('reason', { required: true })
+const reasonReview = defineModel<boolean>('reasonReview', { required: true })
 const cantidadApertura = 200
 const amountValue = computed(() => {
   const normalizedAmount = amount.value.trim().replace(',', '.')
@@ -57,18 +57,10 @@ const formatCurrency = (value: number) =>
 watch(
   () => props.open,
   (open) => {
-    if (open) {
+    if (open && props.reconciliation === null) {
       amount.value = ''
-      reason.value = ''
       reasonReview.value = false
     }
-  },
-)
-
-watch(
-  () => props.reconciliation,
-  (value) => {
-    if (value) reasonReview.value = false
   },
 )
 
