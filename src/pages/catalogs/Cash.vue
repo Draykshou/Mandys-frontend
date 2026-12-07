@@ -490,11 +490,15 @@ onMounted(async () => {
                 'bg-neutral-50': item.isAvailable && !productoExistenteEnOrden(item)
               }">
               <button class="rounded-2xl text-left hover:border hover:border-primary-600" :disabled="!item.isAvailable" @click="AgregarProductoAOrden(item)">
-                <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.name"
-                  class="h-70 w-70 object-cover rounded-t-2xl"
-                  :class="{
-                  'grayscale opacity-50' : !item.isAvailable,
-                }" />
+                <div class="h-70 w-70 rounded-t-2xl overflow-hidden bg-neutral-200">
+                  <img
+                    v-if="item.imageUrl"
+                    :src="item.imageUrl"
+                    :alt="item.name"
+                    class="h-full w-full object-cover"
+                    :class="{ 'grayscale opacity-50': !item.isAvailable }"
+                  />
+                </div>
 
                 <div class="flex flex-col justify-between p-2 gap-2">
                   <label class="text-sm font-semibold" :class="{
@@ -552,9 +556,11 @@ onMounted(async () => {
 
             <div v-for="item in ordenItems" :key="`${item.type}-${item.id}`" class="flex gap-3">
               <!-- Imagen -->
-              <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.name"
-                class="w-16 h-16 rounded-lg object-cover shrink-0" />
-
+               <div class="w-16 h-16 rounded-2xl overflow-hidden bg-neutral-200">
+                <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.name"
+                class="w-full h-full object-cover" />
+               </div>
+              
               <!-- Información -->
               <div class="flex-1 min-w-0">
 
@@ -788,7 +794,7 @@ onMounted(async () => {
                     <div class="flex gap-2">
                       <div class="relative flex-1">
                         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-neutral-500">$</span>
-                        <input v-model.number="cantidadPagada" type="number" min="0" step="0.01"
+                        <input v-model="cantidadPagada" type="number"  step="1"
                           class="w-full rounded-xl border bg-white py-2 pl-7 pr-3 text-right text-sm font-semibold text-secondary-900 outline-none transition-all duration-200 focus:ring-2"
                           :class="pagoInsuficiente
                             ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
