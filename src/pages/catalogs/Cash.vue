@@ -149,9 +149,6 @@ watch(busqueda, (nuevaBusqueda) => {
   }
 })
 
-const renderizarMenu = () => {
-
-}
 
 // ------------------------------ Tabla Orden -------------------------------------------
 
@@ -394,13 +391,6 @@ const estadoMenu = () => {
   ordenItems.value = []
   titulo.value = 'Menu'
   subtitulo.value = 'Consulta el menu del restaurante'
-}
-
-const estadoOrden = () => {
-  ordenEnCurso.value = true
-  ventaEnCurso.value = false
-  titulo.value = 'Tomar órden'
-  subtitulo.value = 'Selecciona los productos del menu y agregalos a la orden'
 }
 
 const estadoVenta = () => {
