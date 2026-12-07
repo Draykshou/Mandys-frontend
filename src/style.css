@@ -142,6 +142,15 @@ body,
       transition-colors duration-150
       focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500;
   }
+
+  /* Estado visual compartido para órdenes y comandas retrasadas (isDelayed = true) */
+  .order-delayed-card {
+    @apply border-amber-300 bg-amber-100/60 ring-1 ring-amber-200/80;
+  }
+
+  .order-delayed-row {
+    @apply border-amber-200/80 bg-amber-100/60 hover:bg-amber-100/85;
+  }
 }
 
 /* ---------------------------------------------------------

@@ -35,7 +35,8 @@ export interface KitchenOrder {
   paymentMethod: string
   cardLast4: string | null
   status: string
-  completedAt: boolean | null
+  isDelayed: boolean
+  completedAt: Date | null
   subtotalAmount: number
   pointsSpent: number
   totalAmount: number

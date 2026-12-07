@@ -99,10 +99,22 @@ const alEntrar = (el: Element, hecho: () => void) => {
             v-for="(orden, indice) in ordenes"
             :key="orden.id"
             :data-index="indice"
-            class="border-b border-neutral-50 last:border-0 hover:bg-neutral-100/60"
+            class="border-b last:border-0 transition-colors"
+            :class="orden.isDelayed ? 'order-delayed-row' : 'border-neutral-50 hover:bg-neutral-100/60'"
           >
-            <td class="px-6 py-4 text-left">
-              <span class="text-secondary-800">{{ orden.customerName || 'Sin nombre'}}</span>
+            <td
+              class="border-l-4 px-6 py-4 text-left"
+              :class="orden.isDelayed ? 'border-l-amber-400' : 'border-l-transparent'"
+            >
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-secondary-800">{{ orden.customerName || 'Sin nombre' }}</span>
+                <span
+                  v-if="orden.isDelayed"
+                  class="rounded-full border border-amber-300/80 bg-amber-100 px-2 py-0.5 text-caption font-semibold text-amber-900"
+                >
+                  Retrasada
+                </span>
+              </div>
             </td>
             <td class="px-6 py-4 text-left">
               <span class="text-secondary-800">{{ formatDateTime(orden.createdAt) }}</span>

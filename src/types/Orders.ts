@@ -35,6 +35,7 @@ export interface Order {
     customerId: number | null
     customerName: string
     status: string
+    isDelayed: boolean
     completedAt: string | null
     subtotalAmount: number
     discountPercentage: number

@@ -1,15 +1,14 @@
 <script setup lang="ts">
 /**
- * Confirmación de cierre de sesión con cuenta regresiva.
- * Solo pinta; del temporizador se encarga quien lo usa (AppSidebar).
+ * Confirmación de cierre de sesión con cuenta regresiva autónoma.
+ * Inicia el temporizador al mostrarse y emite `confirmar` al llegar a 0.
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { TriangleAlert, X } from 'lucide-vue-next'
 
 const props = withDefaults(
   defineProps<{
     visible: boolean
-    segundos: number
     total?: number
     turno?: string
   }>(),
@@ -25,7 +24,41 @@ const emit = defineEmits<{
   cerrar: []
 }>()
 
-const progreso = computed(() => `${(props.segundos / props.total) * 100}%`)
+const segundos = ref(props.total)
+let intervalo: ReturnType<typeof setInterval> | undefined
+
+function limpiarTemporizador() {
+  clearInterval(intervalo)
+  intervalo = undefined
+}
+
+function iniciarTemporizador() {
+  segundos.value = props.total
+  limpiarTemporizador()
+  intervalo = setInterval(() => {
+    segundos.value -= 1
+    if (segundos.value <= 0) {
+      limpiarTemporizador()
+      emit('confirmar')
+    }
+  }, 1000)
+}
+
+watch(
+  () => props.visible,
+  (esVisible) => {
+    if (esVisible) {
+      iniciarTemporizador()
+    } else {
+      limpiarTemporizador()
+    }
+  },
+  { immediate: true },
+)
+
+onBeforeUnmount(limpiarTemporizador)
+
+const progreso = computed(() => `${(segundos.value / props.total) * 100}%`)
 </script>
 
 <template>
