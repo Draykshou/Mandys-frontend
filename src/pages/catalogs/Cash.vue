@@ -5,7 +5,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppHeader from '@/components/AppHeader.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import Button from '@/components/ui/Button.vue';
-import { ShoppingBag, Search, CircleX, CircleCheck, ChevronRight, ChevronLeft, Trash, CircleArrowRight, CircleArrowLeft, Tag, X } from 'lucide-vue-next'
+import { ShoppingBag, Search, Plus, Minus, Trash2, X, Receipt, Tag, Star, Wallet, Check, UserRound } from 'lucide-vue-next'
 import AppToast from '@/components/AppToast.vue'
 import { useToast } from '@/composables/useToast'
 
@@ -34,92 +34,123 @@ const { state: sesion } = useAuth()
 
 // ------------------------------ Tabla Menu -------------------------------------------
 
+// Búsqueda y filtros
 const busqueda = ref('')
+const categoriaActiva = ref<'all' | 'product' | 'dish' | 'combo'>('all')
+const busquedaActiva = ref(false)
 
+// Datos
 const branchId = ref(2)
 const menu = ref<MenuItem[]>([])
+const cargando = ref(false)
 
-const menuCargado = ref(0)
-const menuTope = ref(20)
-const catalogoActual = ref(0)
-const ultimaPagina = ref(0)
+// Obtener todos los registros de un catálogo
+const cargarCatalogo = async (
+  getData: typeof getMenuDishes,
+  type: MenuItem['type']
+): Promise<MenuItem[]> => {
 
-const sources = [
-  {
-    getData: getMenuDishes,
-    type: 'dish' as const
-  },
-  {
-    getData: getMenuProducts,
-    type: 'product' as const
-  },
-  {
-    getData: getMenuCombos,
-    type: 'combo' as const
-  }
-]
+  const elementos: MenuItem[] = []
 
+  let pagina = 1
+  let totalPaginas = 1
+
+  do {
+    const res = await getData(
+      branchId.value,
+      pagina,
+      100,
+      '',
+      'name'
+    )
+
+    const nuevosItems = res.items.map(item => ({
+      ...item,
+      type
+    })) as MenuItem[]
+
+    elementos.push(...nuevosItems)
+
+    totalPaginas = res.totalPages
+    pagina = res.page + 1
+
+  } while (pagina <= totalPaginas)
+
+  return elementos
+}
+
+// Obtener todos los catálogos
 const getMenu = async () => {
-  console.log("Inicio del metodo")
-  if (catalogoActual.value >= sources.length) return
-  console.log("pasa la primer condicion")
+  cargando.value = true
+
   try {
-    while (menuCargado.value < menuTope.value && catalogoActual.value < sources.length) {
-      const source = sources[catalogoActual.value]
-      const res = await source.getData(branchId.value, ultimaPagina.value + 1, 10, busqueda.value, 'name')
+    const [platillos, productos, combos] = await Promise.all([
+      cargarCatalogo(getMenuDishes, 'dish'),
+      cargarCatalogo(getMenuProducts, 'product'),
+      cargarCatalogo(getMenuCombos, 'combo')
+    ])
 
-      const nuevosItems = res.items.map(item => ({ ...item, type: source.type })) as MenuItem[]
-
-      console.log('Respuesta:', res)
-      console.log('Elementos recibidos:', res.items)
-
-      menu.value.push(...nuevosItems)
-
-      console.log('Menú actualizado:', menu.value)
-      menuCargado.value += nuevosItems.length
-
-      // ultima pagina consultada
-      ultimaPagina.value = res.page
-      // si el catalogo se agoto pasamos al siguiente
-      if (res.page >= res.totalPages || res.items.length === 0) {
-        catalogoActual.value++
-        ultimaPagina.value = 0
-      }
-    }
-
-    // Preparamos el siguiente objetivo de carga
-    if (menuCargado.value >= menuTope.value) {
-      menuTope.value += 10
-    }
+    menu.value = [
+      ...platillos,
+      ...productos,
+      ...combos
+    ].sort((a, b) => {
+      return Number(b.isAvailable) - Number(a.isAvailable)
+    })
 
   } catch (err) {
     console.error('No se pudo cargar el menú:', err)
+  } finally {
+    cargando.value = false
   }
 }
 
-const reiniciarMenu = () => {
-  menu.value = []
-  menuCargado.value = 0
-  menuTope.value = 20
-  catalogoActual.value = 0
-  ultimaPagina.value = 0
+const buscarCategoria = (categoria: 'all' | 'product' | 'dish' | 'combo') => {
+  busquedaActiva.value = true
+  categoriaActiva.value = categoria
 }
 
-watch(busqueda, (_nuevaBusqueda, _busquedaAnterior, onCleanup) => {
-  const timeout = setTimeout(async () => {
-    reiniciarMenu()
-    await getMenu()
-  }, 300)
+// Limpiar todos los filtros
+const limpiarFiltros = () => {
+  busqueda.value = ''
+  busquedaActiva.value = false
+  categoriaActiva.value = 'all'
+}
 
-  onCleanup(() => clearTimeout(timeout))
+// Aplicar filtros
+const menuFiltrado = computed(() => {
+  let resultado = menu.value
+
+  // Filtro por categoría
+  if (categoriaActiva.value !== 'all') {
+    resultado = resultado.filter(
+      item => item.type === categoriaActiva.value
+    )
+  }
+
+  // Filtro por nombre
+  if (busquedaActiva.value && busqueda.value.trim()) {
+    const texto = busqueda.value.trim().toLowerCase()
+
+    resultado = resultado.filter(
+      item => item.name.toLowerCase().includes(texto)
+    )
+  }
+
+  return resultado
 })
 
-const onScroll = (e: Event) => {
-  const el = e.target as HTMLElement
-
-  if (el.scrollTop + el.clientHeight >= el.scrollHeight - 80) {
-    getMenu()
+watch(busqueda, (nuevaBusqueda) => {
+  if (nuevaBusqueda === '' && categoriaActiva.value === 'all') {
+    busquedaActiva.value = false
   }
+  else {
+    busquedaActiva.value = true
+  }
+})
+
+const renderizarMenu = () => {
+
 }
 
 // ------------------------------ Tabla Orden -------------------------------------------
@@ -130,9 +161,12 @@ export type OrderMenuItem = MenuItem & {
   quantity: number;
 };
 
-const AgregarProductoAOrden = (producto: MenuItem) => {
-  if (ordenEnCurso.value && !ordenItems.value.some(item => item.id === producto.id && item.type === producto.type)) {
+const calcularSubtotal = (producto: OrderMenuItem) => {
+  return producto.price * producto.quantity
+}
 
+const AgregarProductoAOrden = (producto: MenuItem) => {
+  if (!ordenItems.value.some(item => item.id === producto.id && item.type === producto.type)) {
     ordenItems.value.push({
       ...producto,
       quantity: 1
@@ -142,6 +176,10 @@ const AgregarProductoAOrden = (producto: MenuItem) => {
 
 const EliminarProductoDeOrden = (producto: OrderMenuItem) => {
   ordenItems.value = ordenItems.value.filter(item => !(item.id === producto.id && item.type === producto.type));
+}
+
+const productoExistenteEnOrden = (producto: MenuItem) => {
+  return ordenItems.value.some(orden => orden.id === producto.id && orden.type === producto.type)
 }
 
 // ------------------------------ Apartado Venta -------------------------------------------
@@ -222,8 +260,20 @@ const cambiarUsoPuntos = () => {
   usarPuntosCliente.value = !usarPuntosCliente.value
 }
 
+// Quitar cualquier descuento aplicado (cliente o empleado)
+const quitarDescuento = () => {
+  cliente.value = null
+  descuentoEmpleado.value = null
+  tipoDescuentoActivo.value = null
+  usarPuntosCliente.value = false
+  sePuedeAplicarDescuento.value = false
+  mostrarResultadoBusquedaUsuario.value = false
+  inputDescuento.value = ''
+  mensajeErrorDescuento.value = ''
+}
+
 const importeOrden = computed(() =>
-  ordenItems.value.reduce((total, item) => total + item.price * item.quantity, 0)
+  Number(ordenItems.value.reduce((total, item) => total + item.price * item.quantity, 0).toFixed(2))
 )
 
 // Descuento aplicable según los puntos del cliente
@@ -256,7 +306,21 @@ const cambio = computed(() =>
   Number(Math.max(0, cantidadPagada.value - importeTotal.value).toFixed(2))
 )
 
+// Pago insuficiente: bloquea el botón de confirmar
+const pagoInsuficiente = computed(() => cantidadPagada.value < importeTotal.value)
+
+const procesandoVenta = ref(false)
+
+const formatearMoneda = (valor: number) =>
+  new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(valor)
+
+const pagarExacto = () => {
+  cantidadPagada.value = importeTotal.value
+}
+
 const confirmarVenta = async () => {
+  if (pagoInsuficiente.value || procesandoVenta.value) return
+
   const payload: OrderRequest = {
     products: ordenItems.value
       .filter(item => item.type === 'product')
@@ -292,6 +356,8 @@ const confirmarVenta = async () => {
     amountPaid: cantidadPagada.value
   }
 
+  procesandoVenta.value = true
+
   try {
     await createOrderCash(payload)
     await mostrarToast(cambio.value > 0 ? 'Orden creada correctamente. Cambio a devolver: $ ' + cambio.value : 'Orden creada correctamente', 'exito')
@@ -300,6 +366,8 @@ const confirmarVenta = async () => {
   } catch (error) {
     console.error('Error al registrar la venta:', error)
     mostrarToast(obtenerMensajeError(error, 'No se pudo crear la orden'), 'error')
+  } finally {
+    procesandoVenta.value = false
   }
 }
 
@@ -317,8 +385,10 @@ const obtenerMensajeError = (err: unknown, mensajePorDefecto: string) => {
 // ------------------------------ Flujo de la vista -------------------------------------------
 const ordenEnCurso = ref(false)
 const ventaEnCurso = ref(false)
+const modalVentaAbierto = ref(false)
 
 const estadoMenu = () => {
+  modalVentaAbierto.value = false
   ordenEnCurso.value = false
   ventaEnCurso.value = false
   ordenItems.value = []
@@ -334,8 +404,7 @@ const estadoOrden = () => {
 }
 
 const estadoVenta = () => {
-  cliente.value = null
-  inputDescuento.value = ''
+  quitarDescuento()
   ventaEnCurso.value = true
   ordenEnCurso.value = false
   cantidadPagada.value = 0
@@ -345,20 +414,23 @@ const estadoVenta = () => {
   subtitulo.value = 'Confirma los datos de la orden y realiza la venta'
 }
 
+// Modal de venta
+const abrirModalVenta = () => {
+  if (ordenItems.value.length === 0) return
+  estadoVenta()
+  modalVentaAbierto.value = true
+}
+
+const cerrarModalVenta = () => {
+  if (procesandoVenta.value) return
+  modalVentaAbierto.value = false
+  ventaEnCurso.value = false
+}
+
 onMounted(async () => {
   try {
     branchId.value = sesion.value.user?.branchId ?? 2
-
-    menu.value = []
-    ultimaPagina.value = 0
-    catalogoActual.value = 0
-    menuCargado.value = 0
-    menuTope.value = 20
-    cantidadPagada.value = 0
-
-    console.log("llamada al metodo")
-    await getMenu()
-    console.log(menu.value)
+    getMenu()
 
   } catch (error) {
     console.error('Error al obtener el menú:', error)
@@ -366,267 +438,414 @@ onMounted(async () => {
   }
 })
 
+
 </script>
 
 <template>
   <AppHeader />
-  <div class="flex h-screen bg-neutral-100 text-secondary-800 pt-16">
+  <div class="flex h-screen overflow-hidden bg-neutral-100 pt-16 text-secondary-800">
+
     <AppSidebar />
 
-    <main class="flex-1 overflow-y-auto px-8 py-8">
-      <!--Header-->
-      <div class="mb-6 flex items-start justify-between">
-        <div>
-          <h2 class="text-title text-secondary-900">{{ titulo }}</h2>
-          <p class="mt-1 text-body text-neutral-600">{{ subtitulo }}
-          </p>
-        </div>
-        <div>
-          <Button v-if="!ordenEnCurso && !ventaEnCurso" label="Nueva orden" :icon="ShoppingBag" variant="primary"
-            width="w-44" @click="estadoOrden" />
-          <div v-if="ordenEnCurso" class="flex flex-row gap-4">
-            <Button label="Cancelar" :icon="CircleX" variant="secondary" width="w-48" @click="estadoMenu" />
-            <Button :disabled="ordenItems.length === 0" label="Continuar" :icon="CircleArrowRight" variant="primary"
-              width="w-48" @click="estadoVenta" />
-          </div>
-          <div v-if="ventaEnCurso" class="flex flex-row gap-4">
-            <Button label="Atras" :icon="CircleArrowLeft" variant="secondary" width="w-48" @click="estadoOrden" />
-          </div>
-        </div>
-      </div>
+    <main class=" flex min-w-0 flex-1 overflow-hidden">
 
-      <div>
-        <div v-if="!ventaEnCurso" class="relative w-72">
-          <Search :size="20" class="absolute left-3 top-1/2 -translate-y-1/2 text-secondary-500" />
-          <input v-model="busqueda" type="text" placeholder="Buscar productos..." class="w-full rounded-xl border border-neutral-300 bg-neutral-50
-              py-2 pl-10 pr-3 text-secondary-900 outline-none
-              focus:border-primary-600 focus:ring-2 focus:ring-primary-100
-              transition-all duration-200" />
-          <button v-if="busqueda" class="absolute right-3 top-1/2 -translate-y-1/2" @click="busqueda = ''">
-            <X :size="20" class="text-secondary-500 hover:text-primary-600" />
-          </button>
-        </div>
+      <section class="flex-1 min-w-0 overflow-y-auto px-4 py-6 sm:px-8 sm:py-8">
+        <header>
+          <h1 class="text-title text-secondary-800">Menú</h1>
+          <p class="text-neutral-500">Mira el menú del restaurante</p>
+        </header>
 
-        <!-- Menu y ordenes -->
-        <div class="flex flex-row gap-6 pt-4 w-full">
-          <!-- --------------Menu---------------- -->
-          <section v-if="!ventaEnCurso"
-            class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm min-w-0"
-            :class="ordenEnCurso ? 'flex-1' : 'w-full'">
-            <div class="flex items-center justify-center border-b border-neutral-100 px-6 py-4">
-              <div class="flex items-center gap-2">
-                <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">Menu</h3>
-              </div>
+        <div class="flex flex-col gap-4 mt-8">
+          <!-- Filtro de busqueda -->
+          <div class="flex flex-wrap items-center gap-3">
+
+            <!-- Búsqueda -->
+            <div v-if="!ventaEnCurso" class="relative w-72">
+              <Search :size="20" class="absolute left-3 top-1/2 -translate-y-1/2 text-secondary-500" />
+
+              <input v-model="busqueda" type="text" placeholder="Buscar productos..." class="w-full rounded-xl border border-neutral-300 bg-neutral-50
+                  py-2 pl-10 pr-10 text-secondary-900 outline-none
+                  focus:border-primary-600 focus:ring-2 focus:ring-primary-100
+                  transition-all duration-200" />
+
+              <button v-if="busqueda" class="absolute right-3 top-1/2 -translate-y-1/2"
+                @click="busqueda = ''; busquedaActiva = false">
+                <X :size="20" class="text-secondary-500 hover:text-primary-600" />
+              </button>
             </div>
-            <div class="max-h-150 overflow-y-auto overflow-x-auto" @scroll="onScroll">
-              <table class="w-full text-left text-body">
-                <thead>
-                  <tr
-                    class="border-b border-neutral-100 bg-neutral-100/60 text-caption uppercase tracking-wide text-neutral-500">
-                    <th class="px-6 py-3 text-left">Nombre</th>
-                    <th class="px-6 py-3 text-left">Precio</th>
-                    <th class="px-6 py-3 text-left">Disponible</th>
-                  </tr>
-                </thead>
 
-                <tbody class="divide-y divide-neutral-200 bg-neutral-50">
+            <!-- Productos -->
+            <Button label="Productos" :variant="categoriaActiva === 'product' ? 'neutral' : 'secondary'" width="w-36"
+              @click="buscarCategoria('product')" />
 
+            <!-- Platillos -->
+            <Button label="Platillos" :variant="categoriaActiva === 'dish' ? 'neutral' : 'secondary'" width="w-36"
+              @click="buscarCategoria('dish')" />
 
-                  <tr v-for="item in menu" :key="`${item.type}-${item.id}`"
-                    class="border-b border-neutral-50 last:border-0 hover:bg-neutral-100/60"
-                    :class="ordenEnCurso && (ordenItems.some(orden => orden.id === item.id)) ? 'bg-secondary-50 border-secondary-50' : ''"
-                    @click="AgregarProductoAOrden(item)">
+            <!-- Combos -->
+            <Button label="Combos" :variant="categoriaActiva === 'combo' ? 'neutral' : 'secondary'" width="w-32"
+              @click="buscarCategoria('combo')" />
 
-                    <td class="px-6 py-4 text-left">
-                      <span
-                        :class="ordenEnCurso && (ordenItems.some(orden => orden.id === item.id)) ? 'text-secondary-400' : 'text-primary-800'">
-                        {{ item.name || '—' }}
-                      </span>
-                    </td>
+            <!-- Limpiar filtros -->
+            <Button v-if="busquedaActiva" label="Limpiar" :icon="X" variant="neutral" width="w-32"
+              @click="limpiarFiltros" />
 
-                    <td class="px-6 py-4 text-left"
-                      :class="ordenEnCurso && (ordenItems.some(orden => orden.id === item.id)) ? 'text-secondary-400' : 'text-secondary-800'">
-                      {{ '$ ' + item.price.toFixed(2) }}
-                    </td>
+          </div>
 
-                    <td class="px-6 py-4 text-left">
-                      <span class="chip inline-flex w-12 items-center justify-center rounded-xl"
-                        :class="item.isAvailable ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'"
-                        style="padding: 0.25rem 0.625rem">
-                        {{ item.isAvailable ? 'Sí' : 'No' }}
-                      </span>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
+          <div class="flex flex-wrap gap-4">
+            <section v-for="item in menuFiltrado" :key="`${item.type}-${item.id}`"
+              class="relative group rounded-2xl overflow-hidden " :class="{
+                'bg-neutral-300': !item.isAvailable,
+                'bg-secondary-800 border border-secondary-500': item.isAvailable && productoExistenteEnOrden(item),
+                'bg-neutral-50': item.isAvailable && !productoExistenteEnOrden(item)
+              }">
+              <button class="rounded-2xl text-left hover:border hover:border-primary-600" :disabled="!item.isAvailable" @click="AgregarProductoAOrden(item)">
+                <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.name"
+                  class="h-70 w-70 object-cover rounded-t-2xl"
+                  :class="{
+                  'grayscale opacity-50' : !item.isAvailable,
+                }" />
 
-          <!-- Orden -->
-          <div v-if="ordenEnCurso || ventaEnCurso" class="flex-1 min-w-0">
-            <!-- Tabla de la orden -->
-            <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm">
-              <div class="flex items-center justify-center border-b border-neutral-100 px-6 py-4">
-                <div class="flex items-center gap-2">
-                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">{{ ordenEnCurso ? 'órden en curso' : 'Resumen de la órden' }}</h3>
+                <div class="flex flex-col justify-between p-2 gap-2">
+                  <label class="text-sm font-semibold" :class="{
+                    'text-neutral-500': !item.isAvailable,
+                    ' text-neutral-50': productoExistenteEnOrden(item),
+                  }">
+                    {{ item.name }}
+                  </label>
+
+                  <p class="text-sm font-semibold" :class="{
+                    'text-primary-600': item.isAvailable && !productoExistenteEnOrden(item),
+                    'text-neutral-500': !item.isAvailable,
+                    ' text-neutral-50': productoExistenteEnOrden(item),
+                  }">
+                    {{ "$ " + item.price }}
+                  </p>
                 </div>
-              </div>
-              <div class="max-h-150 overflow-y-auto overflow-x-auto">
-                <table class="w-full text-left text-body">
-                  <thead>
-                    <tr
-                      class="border-b border-neutral-100 bg-neutral-100/60 text-caption uppercase tracking-wide text-neutral-500">
-                      <th class="px-6 py-3 text-left">Nombre</th>
-                      <th class="px-6 py-3 text-left">Cantidad</th>
-                      <th class="px-6 py-3 text-left">Subtotal</th>
-                    </tr>
-                  </thead>
+              </button>
 
-                  <tbody class="divide-y divide-neutral-200 bg-neutral-50">
-
-                    <tr v-for="item in ordenItems" :key="`${item.type}-${item.id}`"
-                      class="border-b border-neutral-50 last:border-0 hover:bg-neutral-100/60">
-
-                      <td class="px-6 py-4 text-left">
-                        <div class="flex items-center gap-2">
-                          <span class="text-primary-800">{{ item.name || '—' }}</span>
-                          <button v-if="!ventaEnCurso" @click="EliminarProductoDeOrden(item)">
-                            <Trash class="text-neutral-300 hover:text-red-600" />
-                          </button>
-                        </div>
-                      </td>
-
-                      <td class="flex items-center px-6 py-4 text-left gap-4">
-                        <button v-if="!ventaEnCurso"
-                          class="flex items-center justify-center border border-neutral-200 rounded-full p-1 hover:bg-neutral-100 hover:border-primary-600"
-                          @click="item.quantity = Math.max(1, item.quantity - 1)">
-                          <ChevronLeft class="text-secondary-500 hover:text-primary-600" />
-                        </button>
-
-                        <span class="mx-2">{{ item.quantity }}</span>
-
-                        <button v-if="!ventaEnCurso"
-                          class="flex items-center justify-center border border-neutral-200 rounded-full p-1 hover:bg-neutral-100 hover:border-primary-600"
-                          @click="item.quantity++">
-                          <ChevronRight class="text-secondary-500 hover:text-primary-600" />
-                        </button>
-                      </td>
-
-                      <td class="px-6 py-4 text-left">
-                        <span>
-                          {{ '$ ' + (item.price * item.quantity).toFixed(2) }}
-                        </span>
-                      </td>
-                    </tr>
-
-                    <tr v-if="ordenItems.length <= 0">
-                      <td colspan="3" class="px-6 py-4 text-center text-neutral-500">Agrega productos a la orden</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
-            <div class="flex justify-end mt-4">
-              <label class="bg-neutral-50 text-secondary-800 rounded-xl px-4 py-2 inline-block shadow-sm">
-                Total:
-                <span class="text-primary-800">
-                  {{'$ ' + ordenItems.reduce((total, item) => item.price * item.quantity + total, 0).toFixed(2)}}
+              <!-- Mensaje de no disponible -->
+              <div v-if="!item.isAvailable" class="absolute inset-0 flex items-center justify-center
+              bg-black/30 opacity-0 group-hover:opacity-100
+                transition-opacity duration-200 pointer-events-none">
+                <span class="bg-neutral-900 text-white text-sm font-semibold px-4 py-2 rounded-lg">
+                  No disponible
                 </span>
-              </label>
-            </div>
-          </div>
-
-          <div v-if="ventaEnCurso" class="flex-1 min-w-0">
-            <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm">
-              <div class="flex flex-col items-center justify-center border-b border-neutral-100 px-6 py-4">
-                <div class="flex items-center gap-2">
-                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">Venta</h3>
-                </div>
-
-                <hr class="my-2 w-full border-neutral-200" />
-
-                <div class="flex flex-col items-center justify-center gap-2 text-center">
-                  <div class="flex flex-col gap-2 items-center justify-center mb-4">
-                    <h3 class="font-bold">Aplicar descuentos</h3>
-                    <p>Ingrese un correo o código de descuento</p>
-                    <input v-model="inputDescuento" type="text"
-                      :disabled="!!cliente || tipoDescuentoActivo === 'empleado'"
-                      placeholder="Correo o código de descuento"
-                      class="w-64 rounded-xl border border-neutral-300 bg-neutral-50 py-2 px-3 text-secondary-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 disabled:opacity-50" />
-                  </div>
-                  <Button v-if="!cliente && tipoDescuentoActivo !== 'empleado'" label="Validar descuento" :icon="Search"
-                    variant="primary" width="w-54" @click="validarDescuento" />
-
-                  <!-- Mensaje de error -->
-                  <p v-if="mensajeErrorDescuento" class="text-sm text-red-600">
-                    {{ mensajeErrorDescuento }}
-                  </p>
-
-                  <!-- Cliente encontrado -->
-                  <div v-if="cliente" class="flex flex-col items-center gap-2">
-                    <p class="text-sm text-green-600">
-                      Cliente asociado: {{ cliente.firstName }} {{ cliente.fatherLastName }}
-                    </p>
-
-                    <p class="text-sm">
-                      Puntos disponibles:
-                      <span class="text-primary-600">{{ cliente.points }}</span>
-                    </p>
-
-                    <Button :label="usarPuntosCliente ? 'No utilizar puntos' : 'Utilizar puntos'" :icon="Tag"
-                      variant="secondary" width="w-64" @click="cambiarUsoPuntos" />
-
-                    <p v-if="usarPuntosCliente" class="text-sm text-green-600">
-                      Se utilizarán {{ descuentoOrden.toFixed(2) }} puntos.
-                    </p>
-
-                    <p v-else class="text-sm text-neutral-500">
-                      El cliente recibirá puntos por esta compra, pero no utilizará los disponibles.
-                    </p>
-                  </div>
-
-                  <!-- Descuento de empleado -->
-                  <div v-if="tipoDescuentoActivo === 'empleado'" class="flex flex-col items-center gap-2">
-                    <p class="text-sm text-green-600">
-                      Código de empleado validado.
-                    </p>
-
-                    <p class="text-sm">
-                      Descuento aplicado:
-                      {{ descuentoEmpleado?.discountPercentage }}%
-                    </p>
-                  </div>
-                </div>
-
-                <hr class="my-2 w-full border-neutral-200" />
-
-                <div class="flex flex-col text-center justify-center items-center gap-2">
-                  <h3 class="font-bold">Total de la orden</h3>
-                  <p>Total de la orden: <span class="text-primary-600">{{ '$ ' + importeOrden.toFixed(2) }}</span></p>
-                  <p>Descuento: <span class="text-primary-600">{{ descuentoOrden > 0 ? '-$ ' + descuentoOrden : 'Sin descuento' }}</span></p>
-                  <p>Importe total: <span class="text-primary-600">{{ '$ ' + importeTotal }}</span></p>
-                  <br>
-                  <p class="font-bold">Importe pagado:</p>
-                  <input id="cantidadPagada" v-model.number="cantidadPagada" type="number" min="0" step="0.01"
-                    placeholder="0.00"
-                    class="w-48 rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-center text-secondary-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 transition-all duration-200" />
-                  <p v-if="cambio > 0" class="text-sm font-semibold">
-                    Cambio a devolver:
-                    <span class="text-primary-600">
-                      {{ '$ ' + cambio.toFixed(2) }}
-                    </span>
-                  </p>
-                  <Button :disabled="cantidadPagada < importeTotal" label="Confirmar" :icon="CircleCheck"
-                    variant="primary" width="w-48" @click="confirmarVenta" />
-                </div>
               </div>
             </section>
           </div>
         </div>
-      </div>
+      </section>
+
+
+      <aside v-if="ordenItems.length > 0"
+        class="w-80 shrink-0 h-full flex flex-col overflow-hidden bg-neutral-50 rounded-2xl border border-neutral-200 p-4">
+        <!-- Encabezado fijo -->
+        <div class="shrink-0">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2">
+              <ShoppingBag :size="20" class="text-primary-600" />
+              <h2 class="font-bold text-lg">Orden actual</h2>
+            </div>
+
+            <span class="text-xs font-semibold text-green-600">
+              En curso
+            </span>
+          </div>
+
+          <div class="border-t border-neutral-200"></div>
+        </div>
+
+        <!-- Lista de productos con scroll -->
+        <div class="flex-1 min-h-0 overflow-y-auto">
+          <div class="flex flex-col gap-4 py-4">
+
+            <div v-for="item in ordenItems" :key="`${item.type}-${item.id}`" class="flex gap-3">
+              <!-- Imagen -->
+              <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.name"
+                class="w-16 h-16 rounded-lg object-cover shrink-0" />
+
+              <!-- Información -->
+              <div class="flex-1 min-w-0">
+
+                <div class="flex justify-between gap-2">
+                  <p class="font-semibold text-sm truncate">
+                    {{ item.name }}
+                  </p>
+                </div>
+
+                <p class="text-xs text-neutral-500">
+                  $ {{ item.price }} c/u
+                </p>
+
+                <!-- Cantidad -->
+                <div class="flex items-center gap-3 mt-2">
+
+                  <button @click="item.quantity = Math.max(1, item.quantity - 1)" :disabled="item.quantity <= 1"
+                    class="rounded-lg border border-neutral-300 p-1 hover:bg-neutral-100 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <Minus :size="14" />
+                  </button>
+
+                  <span class="text-sm font-semibold w-4 text-center">
+                    {{ item.quantity }}
+                  </span>
+
+                  <button @click="item.quantity++"
+                    class="rounded-lg border border-neutral-300 p-1 hover:bg-neutral-100">
+                    <Plus :size="14" />
+                  </button>
+                  <button @click="EliminarProductoDeOrden(item)" class="text-neutral-400 hover:text-red-500 shrink-0"
+                    title="Eliminar producto">
+                    <Trash2 :size="16" />
+                  </button>
+
+                </div>
+
+                <p class="text-sm font-bold text-primary-600 mt-2">
+                  $ {{ calcularSubtotal(item).toFixed(2) }}
+                </p>
+
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+        <!-- Total fijo abajo -->
+        <div class="shrink-0 border-t border-neutral-200 pt-4 mt-2">
+
+          <div class="flex justify-between items-center">
+            <span class="font-semibold text-secondary-700">
+              Total
+            </span>
+
+            <span class="font-bold text-xl text-primary-600">
+              $ {{ importeOrden.toFixed(2) }}
+            </span>
+          </div>
+
+          <div class="mt-4 flex justify-end">
+            <Button label="Confirmar órden" :variant="'primary'" width="w-45" @click="abrirModalVenta" />
+          </div>
+        </div>
+
+      </aside>
+
+      <!-- ===================== Modal de venta ===================== -->
+      <Teleport to="body">
+        <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0"
+          leave-active-class="transition duration-150 ease-in" leave-to-class="opacity-0">
+          <div v-if="modalVentaAbierto"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-secondary-900/60 p-4 backdrop-blur-sm"
+            @click.self="cerrarModalVenta">
+
+            <div role="dialog" aria-modal="true"
+              class="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-neutral-50 shadow-2xl">
+
+              <!-- Encabezado -->
+              <header class="flex items-center justify-between border-b border-neutral-200 px-6 py-4">
+                <div class="flex items-center gap-3">
+                  <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100 text-primary-600">
+                    <Receipt :size="22" />
+                  </span>
+                  <div>
+                    <h2 class="text-lg font-bold leading-tight text-secondary-800">Confirmar venta</h2>
+                    <p class="text-sm text-neutral-500">Revisa la orden, aplica descuentos y registra el pago</p>
+                  </div>
+                </div>
+
+                <button class="rounded-lg p-2 text-neutral-400 transition-colors hover:bg-neutral-200 hover:text-secondary-800"
+                  title="Cerrar" @click="cerrarModalVenta">
+                  <X :size="20" />
+                </button>
+              </header>
+
+              <!-- Contenido -->
+              <div class="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto p-6 md:grid-cols-5">
+
+                <!-- Resumen de la orden -->
+                <section class="flex min-h-0 flex-col md:col-span-3">
+                  <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+                    <ShoppingBag :size="16" /> Resumen de la orden
+                  </h3>
+
+                  <div class="flex-1 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+                    <div class="grid grid-cols-12 gap-2 bg-neutral-100 px-4 py-2 text-xs font-semibold uppercase text-neutral-500">
+                      <span class="col-span-6">Nombre</span>
+                      <span class="col-span-2 text-center">Cant.</span>
+                      <span class="col-span-4 text-right">Subtotal</span>
+                    </div>
+
+                    <ul class="max-h-80 divide-y divide-neutral-100 overflow-y-auto">
+                      <li v-for="item in ordenItems" :key="`${item.type}-${item.id}`"
+                        class="grid grid-cols-12 items-center gap-2 px-4 py-3">
+                        <div class="col-span-6 flex min-w-0 items-center gap-3">
+                          <img v-if="item.imageUrl" :src="item.imageUrl" :alt="item.name"
+                            class="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                          <div class="min-w-0">
+                            <p class="truncate text-sm font-semibold text-secondary-800">{{ item.name }}</p>
+                            <p class="text-xs text-neutral-500">{{ formatearMoneda(item.price) }} c/u</p>
+                          </div>
+                        </div>
+
+                        <span class="col-span-2 text-center text-sm font-semibold text-secondary-800">
+                          {{ item.quantity }}
+                        </span>
+
+                        <span class="col-span-4 text-right text-sm font-bold text-primary-600">
+                          {{ formatearMoneda(calcularSubtotal(item)) }}
+                        </span>
+                      </li>
+                    </ul>
+                  </div>
+                </section>
+
+                <!-- Descuento, totales y pago -->
+                <section class="flex flex-col gap-5 md:col-span-2">
+
+                  <!-- Descuento -->
+                  <div>
+                    <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+                      <Tag :size="16" /> Descuento
+                    </h3>
+
+                    <!-- Sin descuento aplicado -->
+                    <div v-if="!cliente && tipoDescuentoActivo !== 'empleado'" class="flex flex-col gap-2">
+                      <div class="flex gap-2">
+                        <input v-model="inputDescuento" type="text" placeholder="Correo del cliente o código"
+                          class="w-full min-w-0 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm text-secondary-900 outline-none transition-all duration-200 focus:border-primary-600 focus:ring-2 focus:ring-primary-100"
+                          @keydown.enter="validarDescuento" />
+                        <button
+                          class="shrink-0 rounded-xl bg-secondary-800 px-4 py-2 text-sm font-semibold text-neutral-50 transition-colors hover:bg-secondary-700"
+                          @click="validarDescuento">
+                          Aplicar
+                        </button>
+                      </div>
+                      <p v-if="mensajeErrorDescuento" class="text-xs font-medium text-red-600">
+                        {{ mensajeErrorDescuento }}
+                      </p>
+                    </div>
+
+                    <!-- Cliente con puntos -->
+                    <div v-else-if="cliente" class="rounded-2xl border border-neutral-200 bg-white p-4">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="flex min-w-0 items-center gap-3">
+                          <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-100 text-primary-600">
+                            <UserRound :size="20" />
+                          </span>
+                          <div class="min-w-0">
+                            <p class="truncate text-sm font-semibold text-secondary-800">{{ cliente.firstName + ' ' + cliente.fatherLastName }}</p>
+                            <p class="flex items-center gap-1 text-xs text-neutral-500">
+                              <Star :size="12" class="text-primary-600" />
+                              Puntos disponibles:
+                              <span class="font-semibold text-primary-600">{{ (cliente.points ?? 0).toFixed(2) }}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <button class="text-neutral-400 hover:text-red-500" title="Quitar descuento" @click="quitarDescuento">
+                          <X :size="18" />
+                        </button>
+                      </div>
+
+                      <button
+                        class="mt-3 w-full rounded-xl border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                        :class="usarPuntosCliente
+                          ? 'border-primary-600 bg-primary-600 text-neutral-50 hover:bg-primary-700'
+                          : 'border-neutral-300 bg-white text-secondary-800 hover:bg-neutral-100'"
+                        :disabled="!(cliente.points && cliente.points > 0)" @click="cambiarUsoPuntos">
+                        {{ usarPuntosCliente ? 'Usando puntos' : 'Usar puntos' }}
+                      </button>
+                    </div>
+
+                    <!-- Descuento de empleado -->
+                    <div v-else class="flex items-center justify-between rounded-2xl border border-neutral-200 bg-white p-4">
+                      <div>
+                        <p class="text-sm font-semibold text-secondary-800">Descuento de empleado</p>
+                        <p class="text-xs text-neutral-500">
+                          {{ descuentoEmpleado?.discountPercentage ?? 0 }}% sobre el total de la orden
+                        </p>
+                      </div>
+                      <button class="text-neutral-400 hover:text-red-500" title="Quitar descuento" @click="quitarDescuento">
+                        <X :size="18" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Totales -->
+                  <div class="rounded-2xl bg-secondary-800 p-4 text-neutral-50">
+                    <div class="flex items-center justify-between text-sm text-neutral-300">
+                      <span>Total de la orden</span>
+                      <span>{{ formatearMoneda(importeOrden) }}</span>
+                    </div>
+                    <div class="mt-1 flex items-center justify-between text-sm text-neutral-300">
+                      <span>Descuento</span>
+                      <span>- {{ formatearMoneda(descuentoOrden) }}</span>
+                    </div>
+                    <div class="my-3 border-t border-secondary-500"></div>
+                    <div class="flex items-end justify-between">
+                      <span class="text-sm font-semibold">Importe total</span>
+                      <span class="text-2xl font-bold">{{ formatearMoneda(importeTotal) }}</span>
+                    </div>
+                  </div>
+
+                  <!-- Pago -->
+                  <div>
+                    <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+                      <Wallet :size="16" /> Pago
+                    </h3>
+
+                    <div class="flex gap-2">
+                      <div class="relative flex-1">
+                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-neutral-500">$</span>
+                        <input v-model.number="cantidadPagada" type="number" min="0" step="0.01"
+                          class="w-full rounded-xl border bg-white py-2 pl-7 pr-3 text-right text-sm font-semibold text-secondary-900 outline-none transition-all duration-200 focus:ring-2"
+                          :class="pagoInsuficiente
+                            ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                            : 'border-neutral-300 focus:border-primary-600 focus:ring-primary-100'" />
+                      </div>
+                      <button
+                        class="shrink-0 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-secondary-800 transition-colors hover:bg-neutral-100"
+                        @click="pagarExacto">
+                        Exacto
+                      </button>
+                    </div>
+
+                    <div class="mt-3 flex items-center justify-between text-sm">
+                      <span class="text-neutral-500">Cambio</span>
+                      <span class="font-bold" :class="cambio > 0 ? 'text-green-600' : 'text-secondary-800'">
+                        {{ formatearMoneda(cambio) }}
+                      </span>
+                    </div>
+                    <p v-if="pagoInsuficiente" class="mt-1 text-xs font-medium text-red-600">
+                      La cantidad pagada no cubre el importe total.
+                    </p>
+                  </div>
+                </section>
+              </div>
+
+              <!-- Acciones -->
+              <footer class="flex justify-between gap-3 border-t border-neutral-200 bg-neutral-100/60 px-6 py-4">
+                <button
+                  class="rounded-xl border border-neutral-300 bg-white px-5 py-2.5 text-sm font-semibold text-secondary-800 transition-colors hover:bg-neutral-100 disabled:opacity-40"
+                  :disabled="procesandoVenta" @click="cerrarModalVenta">
+                  Cancelar
+                </button>
+
+                <button
+                  class="flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-neutral-50 transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40"
+                  :disabled="pagoInsuficiente || procesandoVenta" @click="confirmarVenta">
+                  <Check :size="18" />
+                  {{ procesandoVenta ? 'Procesando...' : 'Confirmar venta' }}
+                </button>
+              </footer>
+            </div>
+          </div>
+        </Transition>
+      </Teleport>
+
       <AppToast :visible="toast.visible" :mensaje="toast.mensaje" :tipo="toast.tipo" :duracion="toast.duracion"
         @cerrar="cerrarToast" />
     </main>
-
   </div>
 </template>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { X, Banknote, Clock, CircleCheck, Tag, CircleX } from 'lucide-vue-next'
+import { X, Banknote, Clock, Receipt, ShoppingBag, Tag, Star, Wallet, Check, UserRound } from 'lucide-vue-next'
 import axios from 'axios'
 
 // Componentes externos
@@ -91,7 +91,7 @@ const cambiarPagina = async (pagina: number) => {
 // ---------------------------------------------------------------------------
 // Cobro de la orden
 // ---------------------------------------------------------------------------
-const pagandoOrden = ref<boolean>(false) // para cambiar pestaña
+const pagandoOrden = ref<boolean>(false) // modal de cobro visible
 const ordenPorPagar = ref<Order | null>(null) // orden guardada
 
 export interface OrderItem {
@@ -100,6 +100,7 @@ export interface OrderItem {
   contenido: {
     name: string
     quantity: number
+    unitPrice: number
     subtotal: number
   }[]
 }
@@ -112,18 +113,21 @@ const convertirOrdenAItem = (orden: Order): OrderItem => {
       ...orden.products.map(item => ({
         name: item.name,
         quantity: item.quantity,
+        unitPrice: item.unitPrice,
         subtotal: item.subtotal
       })),
 
       ...orden.dishes.map(item => ({
         name: item.name,
         quantity: item.quantity,
+        unitPrice: item.unitPrice,
         subtotal: item.subtotal
       })),
 
       ...orden.combos.map(item => ({
         name: item.name,
         quantity: item.quantity,
+        unitPrice: item.unitPrice,
         subtotal: item.subtotal
       }))
     ]
@@ -179,37 +183,53 @@ const cambio = computed(() =>
 const pagarOrden = async (orden: Order) => {
   ordenPorPagar.value = orden
   orderItem.value = convertirOrdenAItem(orden)
-  
+  cantidadPagada.value = 0
+
   await cargarClienteOrden()
-  
+
   pagandoOrden.value = true
   console.log('Orden original:', ordenPorPagar.value)
   console.log('Orden transformada:', orderItem.value)
 }
 
+// Pago insuficiente: bloquea el botón de confirmar
+const pagoInsuficiente = computed(() => cantidadPagada.value < importeTotal.value)
+
+const procesandoPago = ref(false)
+
+const pagarExacto = () => {
+  cantidadPagada.value = importeTotal.value
+}
+
+const cerrarModalPago = () => {
+  if (procesandoPago.value) return
+  pagandoOrden.value = false
+}
+
 const confirmarPago = async () => {
-  if (!ordenPorPagar.value) return
+  if (!ordenPorPagar.value || pagoInsuficiente.value || procesandoPago.value) return
+
+  procesandoPago.value = true
 
   try {
     await payOrder(ordenPorPagar.value.id, cantidadPagada.value)
-    mostrarToast('Orden pagada correctamente', 'exito')
+    mostrarToast(
+      cambio.value > 0
+        ? 'Orden pagada correctamente. Cambio a devolver: ' + formatCurrency(cambio.value)
+        : 'Orden pagada correctamente',
+      'exito'
+    )
     pagandoOrden.value = false
-    ordenPorPagar.value = null
-    orderItem.value = null
-    cantidadPagada.value = 0
-    cliente.value = null
-    aplicarDescuento.value = false
 
     // Recargar la vista actual para reflejar el cambio en la tabla de órdenes
     await cargarOrdenes(paginaActual.value, vistaActual.value)
   } catch (err) {
     console.error('Error al pagar la orden:', err)
     mostrarToast(obtenerMensajeError(err, 'No se pudo pagar la orden.'), 'error')
+  } finally {
+    procesandoPago.value = false
   }
 }
-
-
-
 
 // ---------------------------------------------------------------------------
 // Contenido de la orden (modal)
@@ -288,7 +308,7 @@ onMounted(() => cargarOrdenes())
 
     <div class="flex flex-1 flex-col overflow-hidden">
 
-      <main v-if="!pagandoOrden" class="flex-1 overflow-y-auto px-8 py-8">
+      <main class="flex-1 overflow-y-auto px-8 py-8">
         <header class="mb-6 flex items-start justify-between gap-4">
           <div>
             <h1 class="text-3xl font-bold text-secondary-900">{{ vistaActual === 'pendientes' ? 'Órdenes pendientes' :
@@ -376,136 +396,199 @@ onMounted(() => cargarOrdenes())
           </div>
         </div>
 
+        <!-- ===================== Modal: cobro de la orden ===================== -->
+        <Teleport to="body">
+          <Transition enter-active-class="transition duration-200 ease-out" enter-from-class="opacity-0"
+            leave-active-class="transition duration-150 ease-in" leave-to-class="opacity-0">
+            <div v-if="pagandoOrden"
+              class="fixed inset-0 z-50 flex items-center justify-center bg-secondary-900/60 p-4 backdrop-blur-sm"
+              @click.self="cerrarModalPago">
+
+              <div role="dialog" aria-modal="true"
+                class="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-neutral-50 shadow-2xl">
+
+                <!-- Encabezado -->
+                <header class="flex items-center justify-between border-b border-neutral-200 px-6 py-4">
+                  <div class="flex items-center gap-3">
+                    <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100 text-primary-600">
+                      <Receipt :size="22" />
+                    </span>
+                    <div>
+                      <h2 class="text-lg font-bold leading-tight text-secondary-800">Cobrar orden</h2>
+                      <p class="text-sm text-neutral-500">
+                        Orden #{{ ordenPorPagar?.id }}: revisa el resumen y registra el pago
+                      </p>
+                    </div>
+                  </div>
+
+                  <button
+                    class="rounded-lg p-2 text-neutral-400 transition-colors hover:bg-neutral-200 hover:text-secondary-800"
+                    title="Cerrar" @click="cerrarModalPago">
+                    <X :size="20" />
+                  </button>
+                </header>
+
+                <!-- Contenido -->
+                <div class="grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto p-6 md:grid-cols-5">
+
+                  <!-- Resumen de la orden -->
+                  <section class="flex min-h-0 flex-col md:col-span-3">
+                    <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+                      <ShoppingBag :size="16" /> Resumen de la orden
+                    </h3>
+
+                    <div class="flex-1 overflow-hidden rounded-2xl border border-neutral-200 bg-white">
+                      <div
+                        class="grid grid-cols-12 gap-2 bg-neutral-100 px-4 py-2 text-xs font-semibold uppercase text-neutral-500">
+                        <span class="col-span-6">Nombre</span>
+                        <span class="col-span-2 text-center">Cant.</span>
+                        <span class="col-span-4 text-right">Subtotal</span>
+                      </div>
+
+                      <ul class="max-h-80 divide-y divide-neutral-100 overflow-y-auto">
+                        <li v-for="(item, indice) in orderItem?.contenido" :key="`${item.name}-${indice}`"
+                          class="grid grid-cols-12 items-center gap-2 px-4 py-3">
+                          <div class="col-span-6 min-w-0">
+                            <p class="truncate text-sm font-semibold text-secondary-800">{{ item.name }}</p>
+                            <p class="text-xs text-neutral-500">{{ formatCurrency(item.unitPrice) }} c/u</p>
+                          </div>
+
+                          <span class="col-span-2 text-center text-sm font-semibold text-secondary-800">
+                            {{ item.quantity }}
+                          </span>
+
+                          <span class="col-span-4 text-right text-sm font-bold text-primary-600">
+                            {{ formatCurrency(item.subtotal) }}
+                          </span>
+                        </li>
+
+                        <li v-if="!orderItem?.contenido.length" class="px-4 py-8 text-center text-sm text-neutral-500">
+                          Esta orden no tiene elementos.
+                        </li>
+                      </ul>
+                    </div>
+                  </section>
+
+                  <!-- Descuento, totales y pago -->
+                  <section class="flex flex-col gap-5 md:col-span-2">
+
+                    <!-- Descuento de cliente -->
+                    <div>
+                      <h3
+                        class="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+                        <Tag :size="16" /> Descuento de cliente
+                      </h3>
+
+                      <div v-if="cliente" class="rounded-2xl border border-neutral-200 bg-white p-4">
+                        <div class="flex items-center gap-3">
+                          <span
+                            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-100 text-primary-600">
+                            <UserRound :size="20" />
+                          </span>
+                          <div class="min-w-0">
+                            <p class="truncate text-sm font-semibold text-secondary-800">
+                              {{ cliente.firstName }} {{ cliente.fatherLastName }}
+                            </p>
+                            <p class="flex items-center gap-1 text-xs text-neutral-500">
+                              <Star :size="12" class="text-primary-600" />
+                              Puntos disponibles:
+                              <span class="font-semibold text-primary-600">{{ cliente.points }}</span>
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          class="mt-3 w-full rounded-xl border px-3 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40"
+                          :class="aplicarDescuento
+                            ? 'border-primary-600 bg-primary-600 text-neutral-50 hover:bg-primary-700'
+                            : 'border-neutral-300 bg-white text-secondary-800 hover:bg-neutral-100'"
+                          :disabled="!(cliente.points && cliente.points > 0)"
+                          @click="aplicarDescuento = !aplicarDescuento">
+                          {{ aplicarDescuento ? 'Cancelar descuento' : 'Aplicar descuento' }}
+                        </button>
+                      </div>
+
+                      <p v-else
+                        class="rounded-2xl border border-dashed border-neutral-300 bg-white p-4 text-center text-sm text-neutral-500">
+                        Esta orden no tiene un cliente asociado.
+                      </p>
+                    </div>
+
+                    <!-- Totales -->
+                    <div class="rounded-2xl bg-secondary-800 p-4 text-neutral-50">
+                      <div class="flex items-center justify-between text-sm text-neutral-300">
+                        <span>Total de la orden</span>
+                        <span>{{ formatCurrency(importeOrden) }}</span>
+                      </div>
+                      <div class="mt-1 flex items-center justify-between text-sm text-neutral-300">
+                        <span>Descuento</span>
+                        <span>{{ aplicarDescuento ? '- ' + formatCurrency(descuentoOrden) : 'Sin descuento' }}</span>
+                      </div>
+                      <div class="my-3 border-t border-secondary-500"></div>
+                      <div class="flex items-end justify-between">
+                        <span class="text-sm font-semibold">Importe total</span>
+                        <span class="text-2xl font-bold">{{ formatCurrency(importeTotal) }}</span>
+                      </div>
+                    </div>
+
+                    <!-- Pago -->
+                    <div>
+                      <h3
+                        class="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+                        <Wallet :size="16" /> Pago
+                      </h3>
+
+                      <div class="flex gap-2">
+                        <div class="relative flex-1">
+                          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-neutral-500">$</span>
+                          <input v-model.number="cantidadPagada" type="number" min="0" step="0.01" placeholder="0.00"
+                            class="w-full rounded-xl border bg-white py-2 pl-7 pr-3 text-right text-sm font-semibold text-secondary-900 outline-none transition-all duration-200 focus:ring-2"
+                            :class="pagoInsuficiente
+                              ? 'border-red-400 focus:border-red-500 focus:ring-red-100'
+                              : 'border-neutral-300 focus:border-primary-600 focus:ring-primary-100'" />
+                        </div>
+                        <button
+                          class="shrink-0 rounded-xl border border-neutral-300 bg-white px-3 py-2 text-sm font-semibold text-secondary-800 transition-colors hover:bg-neutral-100"
+                          @click="pagarExacto">
+                          Exacto
+                        </button>
+                      </div>
+
+                      <div class="mt-3 flex items-center justify-between text-sm">
+                        <span class="text-neutral-500">Cambio</span>
+                        <span class="font-bold" :class="cambio > 0 ? 'text-green-600' : 'text-secondary-800'">
+                          {{ formatCurrency(cambio) }}
+                        </span>
+                      </div>
+                      <p v-if="pagoInsuficiente" class="mt-1 text-xs font-medium text-red-600">
+                        La cantidad pagada no cubre el importe total.
+                      </p>
+                    </div>
+                  </section>
+                </div>
+
+                <!-- Acciones -->
+                <footer class="flex justify-between gap-3 border-t border-neutral-200 bg-neutral-100/60 px-6 py-4">
+                  <button
+                    class="rounded-xl border border-neutral-300 bg-white px-5 py-2.5 text-sm font-semibold text-secondary-800 transition-colors hover:bg-neutral-100 disabled:opacity-40"
+                    :disabled="procesandoPago" @click="cerrarModalPago">
+                    Cancelar
+                  </button>
+
+                  <button
+                    class="flex items-center gap-2 rounded-xl bg-primary-600 px-5 py-2.5 text-sm font-semibold text-neutral-50 transition-colors hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    :disabled="pagoInsuficiente || procesandoPago" @click="confirmarPago">
+                    <Check :size="18" />
+                    {{ procesandoPago ? 'Procesando...' : 'Confirmar pago' }}
+                  </button>
+                </footer>
+              </div>
+            </div>
+          </Transition>
+        </Teleport>
+
         <AppToast :visible="toast.visible" :mensaje="toast.mensaje" :tipo="toast.tipo" :duracion="toast.duracion"
           @cerrar="cerrarToast" />
-      </main>
-
-
-
-      <main v-else class="flex flex-col overflow-y-auto px-8 py-8">
-        <header class="mb-6 flex items-start justify-between gap-4">
-          <div>
-            <h1 class="text-3xl font-bold text-secondary-900">Caja</h1>
-            <p class="mt-1 text-neutral-500">pagar orden</p>
-          </div>
-        </header>
-        <div class="flex flex-row w-full gap-6">
-          <!-- resumen de la orden -->
-          <div class="flex-1 min-w-0">
-            <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm">
-              <div class="flex items-center justify-center border-b border-neutral-100 px-6 py-4">
-                <div class="flex items-center gap-2">
-                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">Resumen de la orden</h3>
-                </div>
-              </div>
-              <div class="max-h-150 overflow-y-auto overflow-x-auto">
-                <table class="w-full text-left text-body">
-                  <thead>
-                    <tr
-                      class="border-b border-neutral-100 bg-neutral-100/60 text-caption uppercase tracking-wide text-neutral-500">
-                      <th class="px-6 py-3 text-left">Nombre</th>
-                      <th class="px-6 py-3 text-left">Cantidad</th>
-                      <th class="px-6 py-3 text-left">Subtotal</th>
-                    </tr>
-                  </thead>
-
-                  <tbody class="divide-y divide-neutral-200 bg-neutral-50">
-
-                    <tr v-for="item in orderItem?.contenido" :key="item.name"
-                      class="border-b border-neutral-50 last:border-0 hover:bg-neutral-100/60">
-
-                      <td class="px-6 py-4 text-left">
-                        <div class="flex items-center gap-2">
-                          <span class="text-primary-800">{{ item.name }}</span>
-                        </div>
-                      </td>
-
-                      <td class="flex items-center px-6 py-4 text-left gap-4">
-                        <span class="mx-2">{{ item.quantity }}</span>
-                      </td>
-
-                      <td class="px-6 py-4 text-left">
-                        <span>${{ item.subtotal.toFixed(2) }}</span>
-                      </td>
-                    </tr>
-
-                    <tr v-if="true">
-                      <td colspan="3" class="px-6 py-4 text-center text-neutral-500">Agrega productos a la orden</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </section>
-            <div class="flex justify-end mt-4">
-              <label class="bg-neutral-50 text-secondary-800 rounded-xl px-4 py-2 inline-block shadow-sm">
-                Total:
-                <span class="text-primary-800">
-                  ${{ orderItem?.subtotalAmount.toFixed(2) }}
-                </span>
-              </label>
-            </div>
-          </div>
-
-          <div class="flex-1 min-w-0">
-            <section class="overflow-hidden rounded-(--radius-card) border border-neutral-200 bg-neutral-50 shadow-sm">
-              <div class="flex flex-col items-center justify-center border-b border-neutral-100 px-6 py-4">
-                <div class="flex items-center gap-2">
-                  <h3 class="text-title text-secondary-900" style="font-size: 1.125rem">Venta</h3>
-                </div>
-
-                <hr class="my-2 w-full border-neutral-200" />
-
-                <div class="flex flex-col text-center justify-center items-center gap-2">
-                  <h3 class="font-bold">Descuento de cliente</h3>
-
-                  <template v-if="cliente">
-                    <p class="text-sm">
-                      Hola {{ cliente.firstName }} {{ cliente.fatherLastName }}
-                    </p>
-
-                    <p class="text-sm">
-                      Puntos disponibles:
-                      <span class="text-primary-600">{{ cliente.points }}</span>
-                    </p>
-
-                    <Button v-if="!aplicarDescuento" label="Aplicar descuento" :icon="Tag" variant="secondary"
-                      width="w-64" @click="aplicarDescuento = true" />
-
-                    <Button v-else label="Cancelar descuento" :icon="CircleX" variant="secondary" width="w-64"
-                      @click="aplicarDescuento = false" />
-                  </template>
-
-                  <p v-else class="text-sm text-neutral-500">
-                    Esta orden no tiene un cliente asociado.
-                  </p>
-                </div>
-
-                <hr class="my-2 w-full border-neutral-200" />
-
-                <div class="flex flex-col pt-4 text-center justify-center items-center gap-2">
-                  <h3 class="font-bold">Total de la orden</h3>
-                  <p>Total de la orden: <span class="text-primary-600">{{ '$ ' + importeOrden.toFixed(2) }}</span></p>
-                  <p>Descuento: <span class="text-primary-600">{{ aplicarDescuento ? '-$ ' + descuentoOrden.toFixed(2) :
-                      'Sin descuento'
-                      }}</span></p>
-                  <p>Importe total: <span class="text-primary-600">{{ '$ ' + importeTotal }}</span></p>
-                  <input id="cantidadPagada" v-model.number="cantidadPagada" type="number" min="0" step="0.01"
-                    placeholder="0.00"
-                    class="w-48 rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-center text-secondary-900 outline-none focus:border-primary-600 focus:ring-2 focus:ring-primary-100 transition-all duration-200" />
-                  <p v-if="cambio > 0" class="text-sm font-semibold">
-                    Cambio a devolver:
-                    <span class="text-primary-600">
-                      {{ '$ ' + cambio.toFixed(2) }}
-                    </span>
-                  </p>
-                  <Button :disabled="cantidadPagada < importeTotal" label="Confirmar" :icon="CircleCheck"
-                    variant="primary" width="w-48" @click="confirmarPago" />
-                </div>
-
-              </div>
-            </section>
-          </div>
-        </div>
       </main>
     </div>
   </div>
