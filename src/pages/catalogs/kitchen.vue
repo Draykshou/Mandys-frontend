@@ -52,6 +52,7 @@ const loading = ref(false)
 const completingIds = ref<number[]>([])
 const page = ref(1)
 const totalPages = ref(1)
+const totalCount = computed(() => ordersPage.value?.totalCount ?? 0)
 
 const loadOrders = async (p = 1) => {
   if (esAdministrador.value && selectedBranchId.value === undefined) {
@@ -87,9 +88,12 @@ watch(selectedBranchId, (newId) => {
   }
 })
 
-watch(page, (page) => {
-  loadOrders(page)
-})
+const changePage = (targetPage: number) => {
+  if (loading.value || targetPage < 1 || targetPage > totalPages.value || targetPage === page.value) {
+    return
+  }
+  void loadOrders(targetPage)
+}
 
 const { connect: connectKitchenHub } = useOrdersHub(() => {
   void loadOrders(page.value)
@@ -124,7 +128,7 @@ onMounted(async () => {
               <span>Comandas registradas</span>
             </div>
             <span class="rounded-full bg-neutral-100 px-3 py-1 text-caption font-semibold text-secondary-700">
-              {{ totalPages }} {{ totalPages === 1 ? 'comanda' : 'comandas' }}
+              {{ totalCount }} {{ totalCount === 1 ? 'comanda' : 'comandas' }}
             </span>
           </div>
 
@@ -140,13 +144,13 @@ onMounted(async () => {
             <div class="flex items-center gap-2">
               <button type="button" :disabled="page <= 1 || loading"
                 class="flex items-center gap-1 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-label font-semibold text-secondary-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
-                @click="page = page - 1">
+                @click="changePage(page - 1)">
                 <ChevronLeft :size="16" />
                 Anterior
               </button>
               <button type="button" :disabled="page >= totalPages || loading"
                 class="flex items-center gap-1 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-1.5 text-label font-semibold text-secondary-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-50"
-                @click="page = page - 1">
+                @click="changePage(page + 1)">
                 Siguiente
                 <ChevronRight :size="16" />
               </button>
