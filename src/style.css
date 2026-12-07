@@ -150,6 +150,20 @@ body,
 
   .order-delayed-row {
     @apply border-amber-200/80 bg-amber-100/60 hover:bg-amber-100/85;
+    
+  .palette-outline {
+    border: 1px solid var(--color-primary-200);
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .palette-outline:hover:not(:disabled) {
+    border-color: var(--color-primary-300);
+    background-color: var(--color-primary-50);
+  }
+
+  .palette-outline:focus-visible {
+    outline: 2px solid var(--color-primary-500);
+    outline-offset: 2px;
   }
 }
 
@@ -175,4 +189,4 @@ body,
     font-family: var(--font-headline);
   }
 }
-
+}

@@ -24,10 +24,20 @@ const {
 const customerName = ref('')
 const email = ref('')
 const phone = ref('')
+const phonePattern = /^\d{10}$/
 const paymentMethod = ref<'cash'>('cash')
 const formError = ref('')
 const confirmed = ref(false)
 const submitting = ref(false)
+
+const handlePhoneInput = (event: Event) => {
+  const input = event.target
+  if (!(input instanceof HTMLInputElement)) return
+
+  const digits = input.value.replace(/\D/g, '').slice(0, 10)
+  input.value = digits
+  phone.value = digits
+}
 
 const branchName = computed(
   () => branches.value.find((branch) => branch.id === selectedBranchId.value)?.name ?? '',
@@ -86,6 +96,11 @@ const confirmOrder = async () => {
 
   if (!customerName.value.trim() || !email.value.trim() || !phone.value.trim()) {
     formError.value = 'Completa tu nombre, correo y teléfono para continuar.'
+    return
+  }
+
+  if (!phonePattern.test(phone.value)) {
+    formError.value = 'El teléfono debe tener exactamente 10 dígitos.'
     return
   }
 
@@ -160,13 +175,13 @@ const finishOrder = () => {
 </script>
 
 <template>
-  <main class="min-h-screen bg-neutral-100 px-4 py-8 text-secondary-800 sm:py-12">
+  <main class="min-h-screen bg-neutral-100 px-3 py-6 text-secondary-800 sm:px-4 sm:py-12">
     <div class="mx-auto max-w-5xl">
-      <RouterLink to="/" class="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-primary-700 hover:text-primary-800">
+      <RouterLink to="/" class="mb-6 inline-flex items-center gap-2 text-sm font-semibold text-primary-700 transition-colors hover:text-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2">
         <ArrowLeft :size="17" /> Volver al menú
       </RouterLink>
 
-      <section v-if="confirmed" class="mx-auto max-w-xl rounded-3xl border border-neutral-200 bg-neutral-50 p-8 text-center shadow-sm sm:p-12">
+      <section v-if="confirmed" class="mx-auto max-w-xl rounded-3xl border border-neutral-200 bg-neutral-50 p-6 text-center shadow-sm sm:p-12">
         <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-green-700">
           <Check :size="32" />
         </div>
@@ -176,7 +191,7 @@ const finishOrder = () => {
         <p v-if="branchName" class="mt-2 text-sm text-secondary-600">
           Recoger en: {{ branchName }}
         </p>
-        <button type="button" class="mt-8 w-full rounded-xl bg-primary-600 px-6 py-3.5 font-bold text-white hover:bg-primary-700" @click="finishOrder">
+        <button type="button" class="palette-outline mt-8 w-full rounded-xl bg-primary-600 px-6 py-3.5 font-bold text-white hover:bg-primary-700" @click="finishOrder">
           Volver al menú
         </button>
       </section>
@@ -184,7 +199,7 @@ const finishOrder = () => {
       <template v-else>
         <div class="mb-7">
           <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary-700">Último paso</p>
-          <h1 class="mt-1 text-3xl font-bold tracking-tight text-secondary-900 sm:text-4xl">Confirma tu pedido</h1>
+          <h1 class="mt-1 text-2xl font-bold tracking-tight text-secondary-900 sm:text-4xl">Confirma tu pedido</h1>
           <p class="mt-2 text-sm text-secondary-600">Revisa tus artículos y tus datos para enviar el pedido.</p>
         </div>
 
@@ -192,9 +207,9 @@ const finishOrder = () => {
           {{ branchLoadError }}
         </div>
 
-        <div class="grid gap-6 lg:grid-cols-[1fr_0.85fr]">
-          <form class="space-y-6" @submit.prevent="confirmOrder">
-            <section class="rounded-2xl border border-neutral-200 bg-neutral-50 p-5 sm:p-6">
+        <div class="grid gap-4 lg:grid-cols-[1fr_0.85fr] lg:gap-6">
+          <form class="min-w-0 space-y-6" @submit.prevent="confirmOrder">
+            <section class="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 sm:p-6">
               <h2 class="text-lg font-bold text-secondary-900">Datos de contacto</h2>
               <div class="mt-4 grid gap-4 sm:grid-cols-2">
                 <label class="space-y-2 text-sm font-semibold sm:col-span-2">
@@ -207,13 +222,13 @@ const finishOrder = () => {
                 </label>
                 <label class="space-y-2 text-sm font-semibold">
                   Teléfono
-                  <input v-model="phone" type="tel" class="field-control field-control-ok h-11 px-3" autocomplete="tel" required />
+                  <input v-model="phone" type="tel" inputmode="numeric" pattern="[0-9]{10}" maxlength="10" class="field-control field-control-ok h-11 px-3" autocomplete="tel" required @input="handlePhoneInput" />
                   <span class="block text-xs font-normal text-secondary-500">El perfil de la cuenta no incluye teléfono; ingrésalo para este pedido.</span>
                 </label>
               </div>
             </section>
 
-            <section class="rounded-2xl border border-neutral-200 bg-neutral-50 p-5 sm:p-6">
+            <section class="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 sm:p-6">
               <h2 class="text-lg font-bold text-secondary-900">Método de entrega</h2>
               <div class="mt-4">
                 <div class="rounded-xl border border-primary-500 bg-primary-50 p-4">
@@ -222,7 +237,7 @@ const finishOrder = () => {
               </div>
             </section>
 
-            <section class="rounded-2xl border border-neutral-200 bg-neutral-50 p-5 sm:p-6">
+            <section class="rounded-2xl border border-neutral-200 bg-neutral-50 p-4 sm:p-6">
               <h2 class="text-lg font-bold text-secondary-900">Método de pago</h2>
               <div class="mt-4">
                 <label class="flex cursor-pointer items-center gap-3 rounded-xl border p-4" :class="paymentMethod === 'cash' ? 'border-primary-500 bg-primary-50' : 'border-neutral-200'">
@@ -237,12 +252,12 @@ const finishOrder = () => {
               {{ formError }}
             </p>
 
-            <button type="submit" :disabled="!totalItems || submitting" class="w-full rounded-xl bg-primary-600 px-6 py-3.5 font-bold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="submit" :disabled="!totalItems || submitting" class="palette-outline w-full rounded-xl bg-primary-600 px-6 py-3.5 font-bold text-white shadow-sm hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50">
               {{ submitting ? 'Registrando pedido...' : `Confirmar pedido · $${totalPrice.toFixed(2)} MXN` }}
             </button>
           </form>
 
-          <aside class="h-fit rounded-2xl border border-neutral-200 bg-neutral-50 p-5 sm:p-6 lg:sticky lg:top-6">
+          <aside class="h-fit min-w-0 rounded-2xl border border-neutral-200 bg-neutral-50 p-4 sm:p-6 lg:sticky lg:top-6">
             <div class="flex items-center justify-between">
               <h2 class="text-lg font-bold text-secondary-900">Resumen del pedido</h2>
               <span class="rounded-full bg-primary-50 px-3 py-1 text-xs font-bold text-primary-700">{{ totalItems }} {{ totalItems === 1 ? 'artículo' : 'artículos' }}</span>
@@ -257,7 +272,7 @@ const finishOrder = () => {
               </div>
             </div>
             <div v-else class="mt-5 rounded-xl bg-neutral-100 p-4 text-sm text-secondary-500">
-              Tu carrito está vacío. <RouterLink to="/" class="font-semibold text-primary-700 underline">Volver al menú</RouterLink>
+              Tu carrito está vacío. <RouterLink to="/" class="palette-outline inline-flex rounded-lg px-2 py-1 font-semibold text-primary-700 hover:bg-primary-50">Volver al menú</RouterLink>
             </div>
             <div class="mt-5 flex justify-between text-base font-bold text-secondary-900">
               <span>Total</span>

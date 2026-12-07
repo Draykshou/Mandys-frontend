@@ -285,7 +285,7 @@ const placeOrder = () => {
 <template>
   <main class="min-h-screen bg-neutral-100 pb-28 text-secondary-800">
     <header class="sticky top-0 z-20 border-b border-neutral-200 bg-neutral-50/95 backdrop-blur">
-      <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-3 px-4 py-3 sm:flex-nowrap sm:gap-4 sm:px-8 sm:py-4">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-3 py-3 sm:flex-nowrap sm:gap-4 sm:px-8 sm:py-4">
         <img src="@/assets/mandys_text.svg" alt="Mandy's" class="h-9 w-28 shrink-0 object-contain object-left" />
         <div class="hidden items-center gap-2 text-xs text-secondary-500 lg:flex">
         </div>
@@ -294,14 +294,14 @@ const placeOrder = () => {
           <input v-model="search" type="search" placeholder="Buscar en el menú" class="field-control field-control-ok h-10 pl-9 pr-3 text-xs" />
         </label>
         <div class="ml-auto flex shrink-0 items-center gap-2 sm:ml-0">
-          <button v-if="authState.status !== 'authenticated'" type="button" class="flex items-center gap-2 rounded-xl bg-primary-600 px-3 py-2 text-xs font-bold text-white hover:bg-primary-700" @click="goToLogin">
+          <button v-if="authState.status !== 'authenticated'" type="button" class="palette-outline flex items-center gap-2 rounded-xl bg-primary-600 px-3 py-2 text-xs font-bold text-white hover:bg-primary-700" @click="goToLogin">
             <LogIn :size="15" /> <span class="hidden sm:inline">Iniciar sesión</span><span class="sm:hidden">Acceder</span>
           </button>
           <template v-else>
             <div class="relative">
               <button
                 type="button"
-                class="flex min-w-14 flex-col items-center gap-1 rounded-xl px-2 py-1 text-secondary-700 transition-colors hover:bg-neutral-100"
+                class="palette-outline flex min-w-14 flex-col items-center gap-1 rounded-xl px-2 py-1 text-secondary-700 transition-colors hover:bg-neutral-100"
                 aria-label="Abrir menú de cuenta"
                 :aria-expanded="accountMenuOpen"
                 @click="accountMenuOpen = !accountMenuOpen"
@@ -321,13 +321,12 @@ const placeOrder = () => {
                   </p>
                   <p class="truncate text-xs text-secondary-500">{{ authState.user?.email }}</p>
                 </div>
-                <button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-secondary-700 hover:bg-neutral-100" @click="goToAccountPage('/orders/history')">
+                <button type="button" class="flex w-full items-center gap-3 border-b border-neutral-200 px-4 py-3 text-left text-sm text-secondary-700 hover:bg-neutral-100" @click="goToAccountPage('/orders/history')">
                   <History :size="17" /> Historial de pedidos
                 </button>
-                <button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-secondary-700 hover:bg-neutral-100" @click="goToAccountPage('/account')">
+                <button type="button" class="flex w-full items-center gap-3 border-b border-neutral-200 px-4 py-3 text-left text-sm text-secondary-700 hover:bg-neutral-100" @click="goToAccountPage('/account')">
                   <Settings :size="17" /> Mi cuenta
                 </button>
-                <div class="my-1 border-t border-neutral-100"></div>
                 <button type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-red-700 hover:bg-red-50" @click="signOut">
                   <LogOut :size="17" /> Cerrar sesión
                 </button>
@@ -336,7 +335,7 @@ const placeOrder = () => {
           </template>
           <button
             type="button"
-            class="relative flex h-9 w-9 items-center justify-center rounded-full bg-primary-600 text-white transition-colors hover:bg-primary-700"
+            class="palette-outline relative flex h-9 w-9 items-center justify-center rounded-full bg-primary-600 text-white transition-colors hover:bg-primary-700"
             aria-label="Abrir carrito"
             :aria-expanded="cartOpen"
             @click="openCart"
@@ -361,18 +360,18 @@ const placeOrder = () => {
       @cerrar="cerrarToast"
     />
 
-    <div class="mx-auto max-w-7xl px-4 py-8 sm:px-8">
+    <div class="mx-auto max-w-7xl px-3 py-6 sm:px-8 sm:py-8">
       <div class="mb-6 flex flex-wrap items-center gap-3">
         <label for="active-branch" class="text-sm font-semibold text-secondary-700">Sucursal</label>
         <select
           id="active-branch"
           :value="selectedBranchId ?? ''"
           :disabled="loadingBranches || loading || branches.length === 0"
-          class="field-control field-control-ok h-10 w-full max-w-xs px-3 text-sm"
+          class="field-control field-control-ok h-10 w-full max-w-xs rounded-none bg-white px-3 text-sm text-secondary-900"
           @change="handleBranchChange"
         >
-          <option value="">{{ loadingBranches ? 'Cargando sucursales...' : 'Selecciona una sucursal' }}</option>
-          <option v-for="branch in branches" :key="branch.id" :value="branch.id">
+          <option value="" disabled hidden>{{ loadingBranches ? 'Cargando sucursales...' : 'Selecciona una sucursal' }}</option>
+          <option v-for="branch in branches" :key="branch.id" :value="branch.id" class="bg-white text-secondary-900">
             {{ branch.name }}
           </option>
         </select>
@@ -384,11 +383,11 @@ const placeOrder = () => {
         role="alert"
       >
         <span>{{ branchLoadError }}</span>
-        <button type="button" class="font-bold underline" @click="initializeMenu">Reintentar</button>
+        <button type="button" class="palette-outline rounded-lg px-3 py-1.5 font-bold text-primary-700 hover:bg-primary-50" @click="initializeMenu">Reintentar</button>
       </div>
       <div v-if="loadError" class="mb-8 flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
         <span>{{ loadError }}</span>
-        <button type="button" class="font-bold underline" @click="loadMenu">Reintentar</button>
+        <button type="button" class="palette-outline rounded-lg px-3 py-1.5 font-bold text-primary-700 hover:bg-primary-50" @click="loadMenu">Reintentar</button>
       </div>
       <div
         v-if="!loadingBranches && !branchLoadError && branches.length === 0"
@@ -434,7 +433,7 @@ const placeOrder = () => {
               <p v-if="combo.description" class="mt-1 min-h-10 text-xs leading-relaxed text-secondary-600">{{ combo.description }}</p>
               <div class="mt-5 flex items-center justify-between">
                 <strong class="text-xl text-primary-700">${{ combo.price }} <small class="text-xs font-medium">MXN</small></strong>
-                <button type="button" class="rounded-xl bg-primary-600 p-2.5 text-white hover:bg-primary-700" :aria-label="`Agregar ${combo.name}`" @click="addToCart(combo.id)"><Plus :size="19" /></button>
+                <button type="button" class="palette-outline rounded-xl bg-primary-600 p-2.5 text-white hover:bg-primary-700" :aria-label="`Agregar ${combo.name}`" @click="addToCart(combo.id)"><Plus :size="19" /></button>
               </div>
             </div>
           </article>
@@ -467,12 +466,12 @@ const placeOrder = () => {
               <p v-if="dish.description" class="mt-1 min-h-10 text-xs leading-relaxed text-secondary-600">{{ dish.description }}</p>
               <div class="mt-4 flex items-center justify-between">
                 <strong class="text-lg text-primary-700">${{ dish.price }} <small class="text-[10px] font-medium">MXN</small></strong>
-                <button type="button" class="rounded-xl bg-primary-600 p-2 text-white hover:bg-primary-700" :aria-label="`Agregar ${dish.name}`" @click="addToCart(dish.id)"><Plus :size="17" /></button>
+                <button type="button" class="palette-outline rounded-xl bg-primary-600 p-2 text-white hover:bg-primary-700" :aria-label="`Agregar ${dish.name}`" @click="addToCart(dish.id)"><Plus :size="17" /></button>
               </div>
               <div v-if="cart[dish.id]" class="mt-3 flex items-center justify-between rounded-lg bg-neutral-100 px-2 py-1 text-xs">
-                <button type="button" aria-label="Quitar unidad" @click="removeFromCart(dish.id)"><Minus :size="14" /></button>
+                <button type="button" class="palette-outline flex h-8 w-8 items-center justify-center rounded-full bg-white text-primary-700" aria-label="Quitar unidad" @click="removeFromCart(dish.id)"><Minus :size="14" /></button>
                 <span>{{ cart[dish.id] }} en tu pedido</span>
-                <button type="button" aria-label="Agregar unidad" @click="addToCart(dish.id)"><Plus :size="14" /></button>
+                <button type="button" class="palette-outline flex h-8 w-8 items-center justify-center rounded-full bg-white text-primary-700" aria-label="Agregar unidad" @click="addToCart(dish.id)"><Plus :size="14" /></button>
               </div>
             </div>
           </article>
@@ -506,12 +505,12 @@ const placeOrder = () => {
               <p v-if="product.description" class="mt-1 min-h-10 text-xs leading-relaxed text-secondary-600">{{ product.description }}</p>
               <div class="mt-4 flex items-center justify-between">
                 <strong class="text-lg text-primary-700">${{ product.price }} <small class="text-[10px] font-medium">MXN</small></strong>
-                <button type="button" class="rounded-xl bg-primary-600 p-2 text-white hover:bg-primary-700" :aria-label="`Agregar ${product.name}`" @click="addToCart(product.id)"><Plus :size="17" /></button>
+                <button type="button" class="palette-outline rounded-xl bg-primary-600 p-2 text-white hover:bg-primary-700" :aria-label="`Agregar ${product.name}`" @click="addToCart(product.id)"><Plus :size="17" /></button>
               </div>
               <div v-if="cart[product.id]" class="mt-3 flex items-center justify-between rounded-lg bg-neutral-100 px-2 py-1 text-xs">
-                <button type="button" aria-label="Quitar unidad" @click="removeFromCart(product.id)"><Minus :size="14" /></button>
+                <button type="button" class="palette-outline flex h-8 w-8 items-center justify-center rounded-full bg-white text-primary-700" aria-label="Quitar unidad" @click="removeFromCart(product.id)"><Minus :size="14" /></button>
                 <span>{{ cart[product.id] }} en tu pedido</span>
-                <button type="button" aria-label="Agregar unidad" @click="addToCart(product.id)"><Plus :size="14" /></button>
+                <button type="button" class="palette-outline flex h-8 w-8 items-center justify-center rounded-full bg-white text-primary-700" aria-label="Agregar unidad" @click="addToCart(product.id)"><Plus :size="14" /></button>
               </div>
             </div>
           </article>
@@ -534,22 +533,22 @@ const placeOrder = () => {
             <h2 class="text-lg font-bold text-secondary-900">Tu carrito</h2>
             <p class="text-xs text-secondary-500">{{ totalItems }} {{ totalItems === 1 ? 'producto' : 'productos' }}</p>
           </div>
-          <button type="button" class="rounded-full p-2 text-secondary-600 hover:bg-neutral-100" aria-label="Cerrar carrito" :disabled="cartClosing" @click="closeCart">
+          <button type="button" class="palette-outline rounded-full p-2 text-secondary-600 hover:bg-primary-50 hover:text-primary-700" aria-label="Cerrar carrito" :disabled="cartClosing" @click="closeCart">
             <X :size="20" />
           </button>
         </div>
-        <div v-if="cartItems.length" class="flex-1 space-y-3 overflow-y-auto p-5">
+        <div v-if="cartItems.length" class="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-5">
           <div v-for="{ item, quantity } in cartItems" :key="item.id" class="flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-3">
             <div class="min-w-0 flex-1">
               <p class="truncate text-sm font-semibold text-secondary-900">{{ item.name }}</p>
               <p class="text-xs text-secondary-500">${{ item.price.toFixed(2) }} MXN · {{ quantity }} en el carrito</p>
             </div>
-            <button type="button" class="rounded-lg p-2 text-primary-700 hover:bg-primary-50" :aria-label="`Quitar ${item.name}`" @click="removeFromCart(item.id)">
+            <button type="button" class="palette-outline rounded-lg p-2 text-primary-700 hover:bg-primary-50" :aria-label="`Quitar ${item.name}`" @click="removeFromCart(item.id)">
               <Trash2 :size="17" />
             </button>
           </div>
         </div>
-        <div v-else class="flex flex-1 items-center justify-center p-8 text-center text-sm text-secondary-500">
+        <div v-else class="flex min-h-0 flex-1 items-center justify-center p-8 text-center text-sm text-secondary-500">
           Tu carrito está vacío.
         </div>
         <div class="space-y-3 border-t border-neutral-200 p-5">
@@ -557,13 +556,13 @@ const placeOrder = () => {
             <span>Total</span>
             <span>${{ totalPrice.toFixed(2) }} MXN</span>
           </div>
-          <button v-if="cartItems.length" type="button" class="w-full rounded-xl border border-neutral-200 px-4 py-2.5 text-sm font-semibold text-secondary-700 hover:bg-neutral-100" @click="clearCart">
+          <button v-if="cartItems.length" type="button" class="palette-outline w-full rounded-xl px-4 py-2.5 text-sm font-semibold text-primary-700 hover:bg-primary-50" @click="clearCart">
             Vaciar carrito
           </button>
           <button
             type="button"
             :disabled="!totalItems"
-            class="w-full rounded-xl bg-primary-600 px-4 py-3 text-sm font-bold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+            class="palette-outline w-full rounded-xl bg-primary-600 px-4 py-3 text-sm font-bold text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
             @click="placeOrder"
           >
             Continuar
@@ -592,11 +591,11 @@ const placeOrder = () => {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  border: 1px solid #d4d4d4;
+  border: 1px solid var(--color-primary-200);
   border-radius: 0.625rem;
-  background: #fafafa;
+  background: var(--color-primary-50);
   padding: 0.5rem 0.75rem;
-  color: #404040;
+  color: var(--color-primary-700);
   font-size: 0.875rem;
   font-weight: 600;
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease;
@@ -604,9 +603,9 @@ const placeOrder = () => {
 
 .carousel-control:hover {
   transform: translateY(-1px);
-  border-color: #f27b61;
-  background: #fff3ef;
-  color: #c94d35;
+  border-color: var(--color-primary-400);
+  background: var(--color-primary-100);
+  color: var(--color-primary-700);
 }
 
 .carousel-control:focus-visible {
