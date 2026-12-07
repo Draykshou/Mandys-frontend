@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { ChevronsUpDown, IdCard, KeyRound, LogOut } from 'lucide-vue-next'
+import { ChevronsUpDown, IdCard, KeyRound, LogOut, UserRound } from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import useAuth from '@/composables/useAuth'
 import ChangePasswordForm from '@/components/ChangePasswordForm.vue'
+import EditProfileForm from '@/components/EditProfileForm.vue'
 import EmployeeCodeModal from '@/components/EmployeeCodeModal.vue'
 import LogoutConfirmToast from '@/components/LogoutConfirmToast.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
@@ -18,6 +19,7 @@ withDefaults(
 )
 
 const emit = defineEmits<{
+  'editar-perfil': []
   'cambiar-contrasena': []
   'codigo-empleado': []
 }>()
@@ -27,6 +29,7 @@ const { state: auth, logout } = useAuth()
 
 const menuAbierto = ref(false)
 const menuRef = ref<HTMLElement | null>(null)
+const mostrarEditarPerfil = ref(false)
 const mostrarCambioContrasena = ref(false)
 const mostrarCodigoEmpleado = ref(false)
 
@@ -34,7 +37,7 @@ const mostrarCodigoEmpleado = ref(false)
 const nombreUsuario = computed(() => {
   const user = auth.value.user
   if (!user) return ''
-  return `${user.firstName} ${user.fatherLastName} ${user.motherLastName}`.trim()
+  return [user.firstName, user.fatherLastName, user.motherLastName].filter(Boolean).join(' ')
 })
 
 const rolUsuario = computed(() => auth.value.user?.role ?? '')
@@ -68,6 +71,12 @@ function manejarTecla(event: KeyboardEvent) {
   if (event.key === 'Escape' && menuAbierto.value) {
     cerrarMenu()
   }
+}
+
+function seleccionarEditarPerfil() {
+  cerrarMenu()
+  mostrarEditarPerfil.value = true
+  emit('editar-perfil')
 }
 
 function seleccionarCambiarContrasena() {
@@ -151,6 +160,16 @@ onBeforeUnmount(() => {
           type="button"
           role="menuitem"
           class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-label text-secondary-700 transition-colors hover:bg-neutral-100"
+          @click="seleccionarEditarPerfil"
+        >
+          <UserRound :size="16" class="shrink-0 text-secondary-500" />
+          <span>Editar datos</span>
+        </button>
+
+        <button
+          type="button"
+          role="menuitem"
+          class="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-label text-secondary-700 transition-colors hover:bg-neutral-100"
           @click="seleccionarCambiarContrasena"
         >
           <KeyRound :size="16" class="shrink-0 text-secondary-500" />
@@ -217,6 +236,27 @@ onBeforeUnmount(() => {
         class="shrink-0 text-secondary-500"
       />
     </button>
+
+    <BaseModal
+      :open="mostrarEditarPerfil"
+      title="Datos personales"
+      subtitle="Actualiza el nombre asociado a tu cuenta."
+      :icon="UserRound"
+      size="md"
+      @close="mostrarEditarPerfil = false"
+    >
+      <EditProfileForm :card="false" :show-header="false" />
+
+      <template #footer="{ close }">
+        <button
+          type="button"
+          class="ml-auto rounded-xl border border-neutral-200 bg-white px-6 py-3 text-sm font-semibold text-secondary-700 transition-colors hover:bg-neutral-200"
+          @click="close"
+        >
+          Cerrar
+        </button>
+      </template>
+    </BaseModal>
 
     <BaseModal
       :open="mostrarCambioContrasena"
